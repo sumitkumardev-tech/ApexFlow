@@ -14,10 +14,16 @@ import {
   ArrowLeft,
 } from "lucide-react";
 
-const API_BASE = (import.meta.env.VITE_API_URL || "http://localhost:5000/api").replace(
-  /\/$/,
-  ""
-);
+const RAW_API_URL = (
+  import.meta.env.VITE_API_URL || "http://localhost:5000"
+)
+  .trim()
+  .replace(/\/+$/, "");
+
+const API_BASE = RAW_API_URL.endsWith("/api")
+  ? RAW_API_URL
+  : `${RAW_API_URL}/api`;
+
 const SESSION_KEY = "apex_active_session_v1";
 const TOKEN_KEY = "apex_auth_token_v1";
 
