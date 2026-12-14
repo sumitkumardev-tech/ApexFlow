@@ -88,10 +88,19 @@ router.post("/send-otp", otpSendLimiter, async (req, res) => {
       { upsert: true, returnDocument: "after" }
     );
 
-    await sendOtpEmail(cleanEmail, otpCode, name.trim(), "signup");
+    const mailResult = await sendOtpEmail(
+      cleanEmail,
+      otpCode,
+      name.trim(),
+      "signup"
+    );
+
     return res.json({
       ok: true,
-      message: `6-digit verification OTP sent to ${cleanEmail}`,
+      emailSent: Boolean(mailResult?.sent),
+      message: mailResult?.sent
+        ? `6-digit verification OTP sent to ${cleanEmail}`
+        : `OTP generated for ${cleanEmail}. Check server logs if email is delayed.`,
     });
   } catch (err) {
     return res
@@ -219,10 +228,13 @@ router.post("/forgot-password/send-otp", otpSendLimiter, async (req, res) => {
       { upsert: true, returnDocument: "after" }
     );
 
-    await sendOtpEmail(cleanEmail, otpCode, user.name, "reset");
+    const mailResult = await sendOtpEmail(cleanEmail, otpCode, user.name, "reset");
     return res.json({
       ok: true,
-      message: `Password reset OTP sent to ${cleanEmail}`,
+      emailSent: Boolean(mailResult?.sent),
+      message: mailResult?.sent
+        ? `Password reset OTP sent to ${cleanEmail}`
+        : `OTP generated for ${cleanEmail}. Check server logs if email is delayed.`,
     });
   } catch (err) {
     return res
