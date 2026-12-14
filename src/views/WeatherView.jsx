@@ -1,365 +1,347 @@
-import { useState, useEffect } from 'react';
-import { useDashboard } from '../context/DashboardContext';
-import { 
-  ChevronLeft, 
-  RefreshCw, 
-  Wind, 
-  Droplets, 
-  Moon, 
-  Sun, 
-  Search, 
-  MapPin, 
-  Compass, 
-  CloudRain, 
+import React, { useEffect, useState } from "react";
+import { useDashboard } from "../context/DashboardContext";
+import { fallbackWeatherData } from "../constants/fallbackData";
+import { playNotificationSound } from "../utils/audio";
+import {
+  CloudSun,
+  Sun,
+  CloudRain,
   Cloud,
-  Navigation
-} from 'lucide-react';
+  Search,
+  MapPin,
+  RefreshCw,
+  Droplets,
+  Wind,
+  Thermometer,
+  Gauge,
+  Eye,
+  Compass,
+} from "lucide-react";
 
-const fallbackWeatherData = {
-  temp: 26,
-  humidity: 72,
-  wind: 14,
-  condition: 'Partly Cloudy',
-  isDay: 1,
-  city: 'Bhopal',
-  country: 'India'
-};
-
-const popularCities = [
-  { name: 'Bhopal', country: 'India', lat: 23.25, lon: 77.41, temp: 27, cond: 'Clear Sky' },
-  { name: 'Tokyo', country: 'Japan', lat: 35.6762, lon: 139.6503, temp: 22, cond: 'Partly Cloudy' },
-  { name: 'London', country: 'UK', lat: 51.5074, lon: -0.1278, temp: 18, cond: 'Overcast' },
-  { name: 'New York', country: 'USA', lat: 40.7128, lon: -74.0060, temp: 24, cond: 'Clear Sky' },
-  { name: 'Dubai', country: 'UAE', lat: 25.2048, lon: 55.2708, temp: 34, cond: 'Clear Sky' },
-  { name: 'Mumbai', country: 'India', lat: 19.0760, lon: 72.8777, temp: 29, cond: 'Partly Cloudy' }
-];
+function getWeatherMeta(code) {
+  if (code === 0) {
+    return { label: "Clear Sky", icon: Sun, accent: "text-amber-300" };
+  }
+  if (code <= 3) {
+    return { label: "Partly Cloudy", icon: CloudSun, accent: "text-cyan-300" };
+  }
+  if (code >= 51) {
+    return { label: "Rain / Showers", icon: CloudRain, accent: "text-sky-400" };
+  }
+  return { label: "Overcast", icon: Cloud, accent: "text-zinc-300" };
+}
 
 export default function WeatherView() {
-  const { setActiveTab } = useDashboard();
-  const [searchQuery, setSearchQuery] = useState('');
-  const [searchResults, setSearchResults] = useState([]);
-  const [isSearching, setIsSearching] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
+  const { isDarkMode, soundEnabled } = useDashboard();
 
-  const [currentLocation, setCurrentLocation] = useState({
-    city: fallbackWeatherData.city,
-    country: fallbackWeatherData.country,
-    lat: 23.25,
-    lon: 77.41
+  const [cityInput, setCityInput] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
+  const [weather, setWeather] = useState({
+    city: fallbackWeatherData.city || "Bhopal",
+    temp: fallbackWeatherData.temp ?? 24,
+    feelsLike: fallbackWeatherData.feelsLike ?? 23,
+    humidity: fallbackWeatherData.humidity ?? 48,
+    windSpeed: fallbackWeatherData.windSpeed ?? 11,
+    windDir: "NE",
+    pressure: 1014,
+    visibility: 10,
+    condition: fallbackWeatherData.condition || "Clear Sky",
+    code: 0,
+    todayMax: 27,
+    todayMin: 14,
+    forecast: fallbackWeatherData.forecast || [
+      { day: "Mon", max: 26, min: 14, code: 0, rainChance: 0 },
+      { day: "Tue", max: 25, min: 13, code: 1, rainChance: 10 },
+      { day: "Wed", max: 24, min: 13, code: 2, rainChance: 20 },
+      { day: "Thu", max: 27, min: 15, code: 0, rainChance: 5 },
+      { day: "Fri", max: 26, min: 14, code: 1, rainChance: 10 },
+    ],
   });
 
-  const [weatherData, setWeatherData] = useState({
-    temp: fallbackWeatherData.temp,
-    humidity: fallbackWeatherData.humidity,
-    wind: fallbackWeatherData.wind,
-    condition: fallbackWeatherData.condition,
-    isDay: fallbackWeatherData.isDay,
-    weatherCode: 0
-  });
-
-  const getWeatherDesc = (code) => {
-    if (code === 0) return 'Clear Sky';
-    if (code <= 3) return 'Partly Cloudy';
-    if (code <= 48) return 'Foggy';
-    if (code <= 67) return 'Rainy';
-    if (code <= 77) return 'Snowfall';
-    if (code <= 99) return 'Thunderstorm';
-    return 'Overcast';
+  const getWindDirection = (deg) => {
+    if (typeof deg !== "number") return "NE";
+    const dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+    return dirs[Math.round(deg / 45) % 8];
   };
 
-  // Safe fetch helper for manual button clicks
-  const loadWeather = async (lat, lon) => {
-    if (!navigator.onLine) return;
+  const fetchWeatherByCoords = async (lat, lon, cityName) => {
+    setLoading(true);
+    setErrorMsg("");
     try {
       const res = await fetch(
-        `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,is_day,weather_code,wind_speed_10m`
-      ).catch(() => null);
-
-      if (res && res.ok) {
-        const data = await res.json();
-        const curr = data.current;
-        setWeatherData({
-          temp: Math.round(curr.temperature_2m),
-          humidity: curr.relative_humidity_2m,
-          wind: Math.round(curr.wind_speed_10m),
-          condition: getWeatherDesc(curr.weather_code),
-          isDay: curr.is_day,
-          weatherCode: curr.weather_code
-        });
-      }
-    } catch {
-      // Ignore network errors safely
-    }
-  };
-
-  // Async Effect without synchronous setState in effect body
-  useEffect(() => {
-    let isMounted = true;
-
-    async function executeFetch() {
-      if (!navigator.onLine) return;
-
-      try {
-        const res = await fetch(
-          `https://api.open-meteo.com/v1/forecast?latitude=${currentLocation.lat}&longitude=${currentLocation.lon}&current=temperature_2m,relative_humidity_2m,is_day,weather_code,wind_speed_10m`
-        ).catch(() => null);
-
-        if (res && res.ok && isMounted) {
-          const data = await res.json();
-          const curr = data.current;
-          setWeatherData({
-            temp: Math.round(curr.temperature_2m),
-            humidity: curr.relative_humidity_2m,
-            wind: Math.round(curr.wind_speed_10m),
-            condition: getWeatherDesc(curr.weather_code),
-            isDay: curr.is_day,
-            weatherCode: curr.weather_code
-          });
-        }
-      } catch {
-        // Safe fail
-      }
-    }
-
-    executeFetch();
-
-    return () => {
-      isMounted = false;
-    };
-  }, [currentLocation.lat, currentLocation.lon]);
-
-  const handleSearch = async (e) => {
-    e.preventDefault();
-    if (!searchQuery.trim()) return;
-
-    setIsSearching(true);
-
-    if (!navigator.onLine) {
-      const localMatched = popularCities.filter((c) =>
-        c.name.toLowerCase().includes(searchQuery.toLowerCase())
+        `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,surface_pressure,wind_speed_10m,wind_direction_10m&hourly=visibility&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=5`
       );
-      setSearchResults(
-        localMatched.map((c) => ({
-          id: c.name,
-          name: c.name,
-          country: c.country,
-          latitude: c.lat,
-          longitude: c.lon
-        }))
-      );
-      setIsSearching(false);
-      return;
-    }
+      if (!res.ok) throw new Error("Weather service unavailable");
+      const data = await res.json();
 
-    try {
-      const res = await fetch(
-        `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(
-          searchQuery.trim()
-        )}&count=5&language=en&format=json`
-      ).catch(() => null);
+      const curr = data.current || {};
+      const daily = data.daily || {};
+      const meta = getWeatherMeta(curr.weather_code ?? 0);
 
-      if (res && res.ok) {
-        const data = await res.json();
-        setSearchResults(data.results || []);
-      } else {
-        setSearchResults([]);
-      }
+      // Extract current hour visibility in km
+      const visMeters = data.hourly?.visibility?.[0];
+      const visKm =
+        typeof visMeters === "number" ? Math.round(visMeters / 1000) : 10;
+
+      const forecastDays = (daily.time || []).map((dateStr, idx) => {
+        const d = new Date(dateStr);
+        return {
+          day: d.toLocaleDateString("en-US", { weekday: "short" }),
+          max: Math.round(daily.temperature_2m_max?.[idx] ?? 25),
+          min: Math.round(daily.temperature_2m_min?.[idx] ?? 15),
+          code: daily.weather_code?.[idx] ?? 0,
+          rainChance: daily.precipitation_probability_max?.[idx] ?? 0,
+        };
+      });
+
+      setWeather({
+        city: cityName,
+        temp: Math.round(curr.temperature_2m ?? 24),
+        feelsLike: Math.round(
+          curr.apparent_temperature ?? curr.temperature_2m ?? 23
+        ),
+        humidity: Math.round(curr.relative_humidity_2m ?? 48),
+        windSpeed: Math.round(curr.wind_speed_10m ?? 11),
+        windDir: getWindDirection(curr.wind_direction_10m),
+        pressure: Math.round(curr.surface_pressure ?? 1014),
+        visibility: visKm,
+        condition: meta.label,
+        code: curr.weather_code ?? 0,
+        todayMax: forecastDays[0]?.max ?? 27,
+        todayMin: forecastDays[0]?.min ?? 14,
+        forecast: forecastDays.length > 0 ? forecastDays : weather.forecast,
+      });
     } catch {
-      setSearchResults([]);
+      setErrorMsg("Unable to fetch live weather. Showing cached forecast.");
     } finally {
-      setIsSearching(false);
+      setLoading(false);
     }
   };
 
-  const selectLocation = (loc) => {
-    const newLoc = {
-      city: loc.name,
-      country: loc.country || loc.admin1 || '',
-      lat: loc.latitude || loc.lat,
-      lon: loc.longitude || loc.lon
-    };
-    setCurrentLocation(newLoc);
-    setSearchResults([]);
-    setSearchQuery('');
-  };
-
-  const handleUseMyLocation = () => {
-    setRefreshing(true);
-    if ('geolocation' in navigator) {
+  useEffect(() => {
+    if ("geolocation" in navigator) {
       navigator.geolocation.getCurrentPosition(
-        async (pos) => {
-          const lat = pos.coords.latitude;
-          const lon = pos.coords.longitude;
-          setCurrentLocation({
-            city: 'My Location',
-            country: 'GPS Detected',
-            lat,
-            lon
-          });
-          await loadWeather(lat, lon);
-          setRefreshing(false);
+        (pos) => {
+          fetchWeatherByCoords(
+            pos.coords.latitude,
+            pos.coords.longitude,
+            "Current Location"
+          );
         },
-        () => setRefreshing(false),
+        () => {
+          fetchWeatherByCoords(23.2599, 77.4126, "Bhopal");
+        },
         { timeout: 4000 }
       );
     } else {
-      setRefreshing(false);
+      fetchWeatherByCoords(23.2599, 77.4126, "Bhopal");
+    }
+  }, []);
+
+  const handleCitySearch = async (e) => {
+    e.preventDefault();
+    const query = cityInput.trim();
+    if (!query) return;
+
+    setLoading(true);
+    setErrorMsg("");
+    try {
+      const geoRes = await fetch(
+        `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(
+          query
+        )}&count=1&language=en&format=json`
+      );
+      const geoData = await geoRes.json();
+      const place = geoData.results?.[0];
+
+      if (!place) {
+        setErrorMsg(`City "${query}" not found.`);
+        setLoading(false);
+        return;
+      }
+
+      if (soundEnabled) playNotificationSound("check");
+      await fetchWeatherByCoords(
+        place.latitude,
+        place.longitude,
+        `${place.name}${place.country ? `, ${place.country}` : ""}`
+      );
+      setCityInput("");
+    } catch {
+      setErrorMsg("Search failed. Check your connection.");
+      setLoading(false);
     }
   };
 
+  const currentMeta = getWeatherMeta(weather.code);
+  const CurrentIcon = currentMeta.icon;
+
+  const cardClass = isDarkMode
+    ? "bg-[#0B0C12]/88 glass-ui border border-white/15 text-white shadow-2xl"
+    : "bg-white/85 glass-ui-light border border-black/10 text-zinc-900 shadow-lg";
+
+  const detailItems = [
+    {
+      label: "Feels Like",
+      value: `${weather.feelsLike}°C`,
+      icon: Thermometer,
+      accent: "text-amber-300",
+    },
+    {
+      label: "Humidity",
+      value: `${weather.humidity}%`,
+      icon: Droplets,
+      accent: "text-cyan-300",
+    },
+    {
+      label: "Wind",
+      value: `${weather.windSpeed} km/h ${weather.windDir}`,
+      icon: Wind,
+      accent: "text-emerald-300",
+    },
+    {
+      label: "Pressure",
+      value: `${weather.pressure} hPa`,
+      icon: Gauge,
+      accent: "text-indigo-300",
+    },
+    {
+      label: "Visibility",
+      value: `${weather.visibility} km`,
+      icon: Eye,
+      accent: "text-fuchsia-300",
+    },
+    {
+      label: "High / Low",
+      value: `${weather.todayMax}° / ${weather.todayMin}°`,
+      icon: Compass,
+      accent: "text-rose-300",
+    },
+  ];
+
   return (
-    <div className="space-y-5 text-white animate-fade-in max-w-4xl mx-auto">
-      <div className="flex items-center justify-between">
-        <button
-          onClick={() => setActiveTab('Home')}
-          className="flex items-center gap-2 px-3 py-1.5 rounded-xl glass-ui hover:bg-white/15 text-xs font-semibold transition cursor-pointer"
-        >
-          <ChevronLeft size={16} /> Back
-        </button>
-        <h2 className="text-xl md:text-2xl font-bold tracking-tight">Worldwide Live Weather</h2>
-        <button
-          onClick={async () => {
-            setRefreshing(true);
-            await loadWeather(currentLocation.lat, currentLocation.lon);
-            setRefreshing(false);
-          }}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl glass-ui hover:bg-white/15 text-xs transition cursor-pointer"
-        >
-          <RefreshCw size={13} className={refreshing ? 'animate-spin' : ''} /> Refresh
-        </button>
-      </div>
-
-      <div className="relative">
-        <form onSubmit={handleSearch} className="flex gap-2">
-          <div className="relative flex-1">
-            <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search any city or country (e.g., Tokyo, Berlin, Toronto)..."
-              className="w-full pl-10 pr-4 py-2.5 rounded-2xl glass-ui text-xs text-white placeholder-gray-400 focus:outline-none focus:border-purple-400"
-            />
-          </div>
-          <button
-            type="submit"
-            disabled={isSearching}
-            className="px-5 py-2.5 rounded-2xl bg-purple-600 hover:bg-purple-500 font-semibold text-xs transition cursor-pointer shrink-0 shadow-lg shadow-purple-600/30"
-          >
-            {isSearching ? 'Searching...' : 'Search'}
-          </button>
-          <button
-            type="button"
-            onClick={handleUseMyLocation}
-            title="Use current GPS location"
-            className="p-2.5 rounded-2xl glass-ui hover:bg-white/20 text-sky-400 transition cursor-pointer shrink-0"
-          >
-            <Navigation size={18} />
-          </button>
-        </form>
-
-        {searchResults.length > 0 && (
-          <div className="absolute top-12 left-0 right-0 z-30 rounded-2xl glass-ui border border-white/20 overflow-hidden shadow-2xl backdrop-blur-xl mt-1">
-            {searchResults.map((loc) => (
-              <button
-                key={`${loc.name}-${loc.latitude}`}
-                onClick={() => selectLocation(loc)}
-                className="w-full px-4 py-2.5 flex items-center justify-between text-left hover:bg-white/15 transition border-b border-white/5 last:border-0 cursor-pointer"
-              >
-                <div className="flex items-center gap-2">
-                  <MapPin size={14} className="text-purple-400 shrink-0" />
-                  <span className="text-xs font-semibold">{loc.name}</span>
-                  <span className="text-[11px] text-gray-400">
-                    ({[loc.admin1, loc.country].filter(Boolean).join(', ')})
-                  </span>
-                </div>
-                <span className="text-[10px] font-mono text-gray-400">
-                  {loc.latitude.toFixed(2)}°, {loc.longitude.toFixed(2)}°
-                </span>
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-        <span className="text-[11px] text-gray-400 uppercase tracking-wider font-bold shrink-0 flex items-center gap-1">
-          <Compass size={13} className="text-purple-400" /> Quick Pick:
-        </span>
-        {popularCities.map((city) => (
-          <button
-            key={city.name}
-            onClick={() => selectLocation(city)}
-            className={`px-3 py-1 rounded-xl text-xs font-medium transition shrink-0 cursor-pointer border ${
-              currentLocation.city === city.name
-                ? 'bg-purple-600 border-purple-400 shadow-md'
-                : 'glass-ui border-white/10 hover:bg-white/15'
-            }`}
-          >
-            {city.name}
-          </button>
-        ))}
-      </div>
-
-      <div className="p-6 md:p-8 rounded-3xl glass-ui shadow-2xl relative overflow-hidden">
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-          <div className="flex items-center gap-5">
-            <div className="p-3.5 rounded-3xl bg-black/20 border border-white/10">
-              {weatherData.weatherCode >= 51 ? (
-                <CloudRain size={54} className="text-sky-400 animate-pulse" />
-              ) : weatherData.weatherCode >= 1 ? (
-                <Cloud size={54} className="text-gray-300" />
-              ) : weatherData.isDay ? (
-                <Sun size={54} className="text-amber-400" />
-              ) : (
-                <Moon size={54} className="text-indigo-400" />
-              )}
-            </div>
-            <div>
-              <div className="text-5xl md:text-6xl font-black tracking-tight font-mono">
-                {weatherData.temp}°C
-              </div>
-              <div className="text-sm font-semibold text-purple-300 mt-1 flex items-center gap-1.5">
-                ● {weatherData.condition}
-              </div>
-            </div>
-          </div>
-
-          <div className="text-left md:text-right">
-            <div className="flex md:justify-end items-center gap-1.5 text-lg font-bold">
-              <MapPin size={18} className="text-rose-400 shrink-0" />
-              <span>{currentLocation.city}</span>
-            </div>
-            <div className="text-xs text-gray-300 mt-0.5">{currentLocation.country}</div>
-            <div className="text-[10px] font-mono text-gray-400 mt-1">
-              Lat: {Number(currentLocation.lat).toFixed(2)} | Lon: {Number(currentLocation.lon).toFixed(2)}
-            </div>
-          </div>
+    <div className="max-w-4xl mx-auto space-y-5 pt-11 md:pt-0 pb-8 animate-fade-in">
+      {/* Header & City Search */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-1">
+        <div>
+          <h2 className="text-2xl font-extrabold tracking-tight bg-gradient-to-r from-cyan-300 via-white to-fuchsia-400 bg-clip-text text-transparent">
+            Weather
+          </h2>
+          <p className="text-xs text-zinc-400 mt-0.5 flex items-center gap-1.5">
+            <MapPin size={12} className="text-cyan-400" />
+            <span>{weather.city}</span>
+          </p>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6 pt-5 border-t border-white/10 text-xs">
-          <div className="p-3.5 rounded-2xl bg-black/25 text-center border border-white/5">
-            <span className="text-gray-400 block mb-1 text-[11px]">Temperature</span>
-            <span className="text-base font-bold font-mono">{weatherData.temp}°C</span>
+        <form onSubmit={handleCitySearch} className="flex items-center gap-2">
+          <div className="relative flex-1 sm:w-64">
+            <Search
+              size={14}
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400"
+            />
+            <input
+              type="text"
+              value={cityInput}
+              onChange={(e) => setCityInput(e.target.value)}
+              placeholder="Search city..."
+              className="w-full pl-9 pr-3 py-2 rounded-2xl bg-[#0B0C12]/85 border border-white/15 focus:border-cyan-400 text-xs text-white placeholder-zinc-500 focus:outline-none"
+            />
           </div>
-          <div className="p-3.5 rounded-2xl bg-black/25 text-center border border-white/5">
-            <span className="text-gray-400 block mb-1 text-[11px]">Humidity</span>
-            <span className="text-base font-bold font-mono flex items-center justify-center gap-1">
-              <Droplets size={14} className="text-sky-400" /> {weatherData.humidity}%
-            </span>
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="px-4 py-2 rounded-2xl bg-gradient-to-r from-cyan-500 to-indigo-600 hover:opacity-95 disabled:opacity-50 text-xs font-bold text-white transition cursor-pointer shrink-0"
+          >
+            {loading ? <RefreshCw size={14} className="animate-spin" /> : "Search"}
+          </button>
+        </form>
+      </div>
+
+      {errorMsg && (
+        <div className="px-4 py-2.5 rounded-2xl bg-rose-500/15 border border-rose-400/35 text-xs text-rose-200">
+          {errorMsg}
+        </div>
+      )}
+
+      {/* Main Current Temperature Hero Card */}
+      <div
+        className={`relative p-6 sm:p-8 rounded-3xl ${cardClass} overflow-hidden flex items-center justify-between gap-6`}
+      >
+        <div className="pointer-events-none absolute inset-x-10 top-0 h-[1.5px] bg-gradient-to-r from-cyan-400 via-indigo-500 to-fuchsia-500 opacity-85" />
+
+        <div className="space-y-1.5">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/35 text-[11px] font-mono font-bold text-cyan-300">
+            <MapPin size={11} />
+            <span>{weather.city}</span>
+          </span>
+
+          <div className="text-5xl sm:text-6xl font-black font-mono tracking-tight bg-gradient-to-r from-cyan-300 via-white to-indigo-300 bg-clip-text text-transparent pt-1">
+            {weather.temp}°C
           </div>
-          <div className="p-3.5 rounded-2xl bg-black/25 text-center border border-white/5">
-            <span className="text-gray-400 block mb-1 text-[11px]">Wind Speed</span>
-            <span className="text-base font-bold font-mono flex items-center justify-center gap-1">
-              <Wind size={14} className="text-teal-400" /> {weatherData.wind} km/h
-            </span>
-          </div>
-          <div className="p-3.5 rounded-2xl bg-black/25 text-center border border-white/5">
-            <span className="text-gray-400 block mb-1 text-[11px]">Day Cycle</span>
-            <span className="text-base font-bold flex items-center justify-center gap-1">
-              {weatherData.isDay ? 'Day ☀️' : 'Night 🌙'}
-            </span>
-          </div>
+
+          <p className="text-sm font-semibold text-zinc-300">
+            {weather.condition} • Feels like {weather.feelsLike}°C
+          </p>
+        </div>
+
+        <div className="p-5 sm:p-6 rounded-3xl bg-white/[0.04] border border-white/12 shadow-[0_0_40px_rgba(34,211,238,0.18)]">
+          <CurrentIcon size={54} className={currentMeta.accent} />
+        </div>
+      </div>
+
+      {/* Weather Conditions Grid (Humidity, Wind, Pressure, Visibility, High/Low) */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+        {detailItems.map((item) => {
+          const Icon = item.icon;
+          return (
+            <div
+              key={item.label}
+              className={`p-3.5 rounded-2xl ${cardClass} flex flex-col justify-between gap-2`}
+            >
+              <div className="flex items-center justify-between text-[11px] font-semibold text-zinc-400">
+                <span>{item.label}</span>
+                <Icon size={14} className={item.accent} />
+              </div>
+              <div className="text-sm font-extrabold font-mono text-white">
+                {item.value}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* 5-Day Forecast Strip */}
+      <div className={`p-5 rounded-3xl ${cardClass}`}>
+        <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-zinc-400 mb-3.5">
+          5-Day Forecast
+        </h3>
+
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+          {weather.forecast.map((item, idx) => {
+            const dayMeta = getWeatherMeta(item.code);
+            const DayIcon = dayMeta.icon;
+            return (
+              <div
+                key={`${item.day}-${idx}`}
+                className="p-3.5 rounded-2xl bg-white/[0.04] border border-white/10 flex flex-col items-center text-center gap-2"
+              >
+                <span className="text-xs font-bold text-zinc-300">
+                  {item.day}
+                </span>
+                <DayIcon size={22} className={dayMeta.accent} />
+                <div className="text-xs font-mono font-bold">
+                  <span className="text-cyan-300">{item.max}°</span>
+                  <span className="text-zinc-500 mx-1">/</span>
+                  <span className="text-zinc-400">{item.min}°</span>
+                </div>
+                <span className="text-[10px] font-mono text-sky-300/80">
+                  {item.rainChance}% rain
+                </span>
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>

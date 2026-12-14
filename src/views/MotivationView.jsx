@@ -1,234 +1,232 @@
-import { useState, useEffect } from 'react';
-import { useDashboard } from '../context/DashboardContext';
-import { 
-  ChevronLeft, 
-  RefreshCw, 
-  Quote, 
-  Copy, 
-  Check, 
-  Sparkles, 
-  Bookmark, 
-  Heart, 
-  Share2, 
-  Flame 
-} from 'lucide-react';
+import React, { useEffect, useState } from "react";
+import { useDashboard } from "../context/DashboardContext";
+import { fallbackQuotes } from "../constants/fallbackData";
+import { Quote, RefreshCw, Copy, Check, Sparkles } from "lucide-react";
 
-const initialQuotes = [
-  { quote: "The secret of getting ahead is getting started.", author: "Mark Twain", category: "Action" },
-  { quote: "Discipline is choosing between what you want now and what you want most.", author: "Abraham Lincoln", category: "Discipline" },
-  { quote: "Focus is a muscle. The more you protect it, the stronger it grows.", author: "James Clear", category: "Focus" },
-  { quote: "It does not matter how slowly you go as long as you do not stop.", author: "Confucius", category: "Consistency" },
-  { quote: "Simplicity is the prerequisite for reliability.", author: "Edsger W. Dijkstra", category: "Mindset" },
-  { quote: "You do not rise to the level of your goals. You fall to the level of your systems.", author: "James Clear", category: "Discipline" }
-];
+const CATEGORIES = ["All", "Focus", "Discipline", "Mindset", "Success"];
+const CURRENT_QUOTE_KEY = "apex_current_quote_v1";
 
-const categories = ['All', 'Focus', 'Discipline', 'Action', 'Consistency', 'Mindset'];
+function getInitialQuote() {
+  try {
+    const raw = localStorage.getItem(CURRENT_QUOTE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.quote) return parsed;
+    }
+  } catch {
+    // Ignore storage error
+  }
+  return (
+    fallbackQuotes?.[0] || {
+      quote:
+        "Discipline is choosing between what you want now and what you want most.",
+      author: "Abraham Lincoln",
+      category: "Focus",
+    }
+  );
+}
 
 export default function MotivationView() {
-  const { setActiveTab } = useDashboard();
-  const [currentQuote, setCurrentQuote] = useState(initialQuotes[0]);
-  const [selectedCategory, setSelectedCategory] = useState('All');
+  const { isDarkMode } = useDashboard();
+
+  const [currentQuote, setCurrentQuote] = useState(getInitialQuote);
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [liked, setLiked] = useState(false);
+  const [activeCategory, setActiveCategory] = useState("All");
+  const [quoteKey, setQuoteKey] = useState(0);
 
-  // Manual button click shuffle handler
-  const handleManualShuffle = async () => {
+  // Sync active quote to localStorage so Apex AI Voice Orb can always read/shuffle it
+  useEffect(() => {
+    try {
+      localStorage.setItem(CURRENT_QUOTE_KEY, JSON.stringify(currentQuote));
+    } catch {
+      // Ignore
+    }
+  }, [currentQuote]);
+
+  // Listen for voice-triggered shuffle updates from Apex AI
+  useEffect(() => {
+    const onVoiceShuffle = (e) => {
+      if (e?.detail?.quote) {
+        setCurrentQuote(e.detail);
+        setQuoteKey((k) => k + 1);
+      }
+    };
+    window.addEventListener("apex:shuffle-mindset", onVoiceShuffle);
+    return () =>
+      window.removeEventListener("apex:shuffle-mindset", onVoiceShuffle);
+  }, []);
+
+  const pickFallbackQuote = (categoryFilter = activeCategory) => {
+    const safePool = Array.isArray(fallbackQuotes) ? fallbackQuotes : [];
+    const pool =
+      categoryFilter === "All"
+        ? safePool
+        : safePool.filter(
+            (q) =>
+              (q.category || "Focus").toLowerCase() ===
+              categoryFilter.toLowerCase()
+          );
+    const list = pool.length > 0 ? pool : safePool;
+    if (list.length === 0) return currentQuote;
+
+    const withoutCurrent = list.filter((q) => q.quote !== currentQuote.quote);
+    const finalPool = withoutCurrent.length > 0 ? withoutCurrent : list;
+    return finalPool[Math.floor(Math.random() * finalPool.length)];
+  };
+
+  const updateQuoteSmoothly = (nextQuote) => {
+    setCurrentQuote(nextQuote);
+    setQuoteKey((k) => k + 1);
+  };
+
+  const handleNewQuote = async () => {
     setLoading(true);
-    setCopied(false);
-    setLiked(false);
 
-    if (!navigator.onLine) {
-      const filtered = selectedCategory === 'All' 
-        ? initialQuotes 
-        : initialQuotes.filter(q => q.category === selectedCategory);
-      const randomItem = filtered[Math.floor(Math.random() * filtered.length)] || initialQuotes[0];
-      setCurrentQuote(randomItem);
+    // Instant shuffle from curated fallback pool when offline or category-filtered
+    if (
+      (typeof navigator !== "undefined" && !navigator.onLine) ||
+      activeCategory !== "All"
+    ) {
+      updateQuoteSmoothly(pickFallbackQuote(activeCategory));
       setLoading(false);
       return;
     }
 
     try {
-      const res = await fetch('https://dummyjson.com/quotes/random').catch(() => null);
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 2500);
+
+      const res = await fetch("https://dummyjson.com/quotes/random", {
+        signal: controller.signal,
+      }).catch(() => null);
+
+      clearTimeout(timeoutId);
+
       if (res && res.ok) {
         const data = await res.json();
-        setCurrentQuote({
+        updateQuoteSmoothly({
           quote: data.quote,
           author: data.author,
-          category: 'Wisdom'
+          category: "Focus",
         });
       } else {
-        const filtered = selectedCategory === 'All' 
-          ? initialQuotes 
-          : initialQuotes.filter(q => q.category === selectedCategory);
-        const randomItem = filtered[Math.floor(Math.random() * filtered.length)] || initialQuotes[0];
-        setCurrentQuote(randomItem);
+        updateQuoteSmoothly(pickFallbackQuote("All"));
       }
     } catch {
-      // Safe fallback
+      updateQuoteSmoothly(pickFallbackQuote("All"));
     } finally {
       setLoading(false);
     }
   };
 
-  // Safe Mount & Category Effect (No synchronous setState in effect body)
-  useEffect(() => {
-    let isMounted = true;
-
-    async function loadQuote() {
-      if (!navigator.onLine) {
-        const filtered = selectedCategory === 'All' 
-          ? initialQuotes 
-          : initialQuotes.filter(q => q.category === selectedCategory);
-        const randomItem = filtered[Math.floor(Math.random() * filtered.length)] || initialQuotes[0];
-        if (isMounted) setCurrentQuote(randomItem);
-        return;
-      }
-
-      try {
-        const res = await fetch('https://dummyjson.com/quotes/random').catch(() => null);
-        if (res && res.ok && isMounted) {
-          const data = await res.json();
-          setCurrentQuote({
-            quote: data.quote,
-            author: data.author,
-            category: 'Wisdom'
-          });
-        }
-      } catch {
-        // Safe fail
-      }
-    }
-
-    loadQuote();
-
-    return () => {
-      isMounted = false;
-    };
-  }, [selectedCategory]);
-
-  const handleCopy = () => {
-    navigator.clipboard.writeText(`"${currentQuote.quote}" — ${currentQuote.author}`);
+  const handleCopyQuote = () => {
+    navigator.clipboard.writeText(
+      `"${currentQuote.quote}" — ${currentQuote.author}`
+    );
     setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    setTimeout(() => setCopied(false), 1600);
   };
 
+  const cardClass = isDarkMode
+    ? "bg-[#0B0C12]/88 glass-ui border border-white/15 text-white shadow-[0_30px_90px_-15px_rgba(0,0,0,0.92)]"
+    : "bg-white/85 glass-ui-light border border-black/10 text-zinc-900 shadow-2xl";
+
   return (
-    <div className="space-y-6 text-white animate-fade-in max-w-4xl mx-auto">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <button
-          onClick={() => setActiveTab('Home')}
-          className="flex items-center gap-2 px-3 py-1.5 rounded-xl glass-ui hover:bg-white/15 text-xs font-semibold transition cursor-pointer"
-        >
-          <ChevronLeft size={16} /> Back
-        </button>
-        <h2 className="text-xl md:text-2xl font-bold tracking-tight flex items-center gap-2">
-          <Sparkles size={20} className="text-amber-400" /> Daily Mindset & Motivation
-        </h2>
-        <button
-          onClick={handleManualShuffle}
-          disabled={loading}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl glass-ui hover:bg-white/15 text-xs font-semibold transition cursor-pointer"
-        >
-          <RefreshCw size={13} className={loading ? 'animate-spin' : ''} /> New Quote
-        </button>
-      </div>
+    <div className="min-h-[calc(100vh-115px)] max-w-3xl mx-auto flex flex-col items-center justify-center px-3 pt-10 md:pt-0 pb-6 animate-fade-in">
+      <div
+        className={`relative w-full p-7 sm:p-11 rounded-[2rem] ${cardClass} overflow-hidden space-y-8`}
+      >
+        {/* Top Luminous Cyber Accent Line */}
+        <div className="pointer-events-none absolute inset-x-14 top-0 h-[2px] bg-gradient-to-r from-cyan-400 via-indigo-500 to-fuchsia-500 opacity-90" />
 
-      {/* Category Pills */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-        {categories.map((cat) => (
-          <button
-            key={cat}
-            onClick={() => setSelectedCategory(cat)}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer shrink-0 border ${
-              selectedCategory === cat
-                ? 'bg-purple-600 border-purple-400 shadow-lg shadow-purple-600/30'
-                : 'glass-ui border-white/10 hover:bg-white/15'
-            }`}
-          >
-            {cat}
-          </button>
-        ))}
-      </div>
+        {/* Subtle Inner Ambient Glow Orbs */}
+        <div className="pointer-events-none absolute -top-20 -right-20 w-56 h-56 rounded-full bg-fuchsia-500/15 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-20 -left-20 w-56 h-56 rounded-full bg-cyan-500/15 blur-3xl" />
 
-      {/* Hero Quote Card */}
-      <div className="p-8 md:p-12 rounded-3xl glass-ui shadow-2xl relative overflow-hidden flex flex-col justify-between min-h-[300px] border border-white/15">
-        <Quote className="absolute right-6 -bottom-6 w-44 h-44 text-white/5 pointer-events-none select-none" />
+        {/* Top Category Filter Pills & Badge */}
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {CATEGORIES.map((cat) => {
+              const isSelected = activeCategory === cat;
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => {
+                    setActiveCategory(cat);
+                    updateQuoteSmoothly(pickFallbackQuote(cat));
+                  }}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-all cursor-pointer ${
+                    isSelected
+                      ? "bg-gradient-to-r from-cyan-500/25 to-indigo-500/25 border-cyan-400/55 text-cyan-200 shadow-[0_0_18px_rgba(34,211,238,0.2)]"
+                      : "bg-white/[0.03] hover:bg-white/[0.08] border-white/10 text-zinc-400 hover:text-zinc-100"
+                  }`}
+                >
+                  {cat}
+                </button>
+              );
+            })}
+          </div>
 
-        <div className="flex items-center justify-between">
-          <span className="px-3 py-1 rounded-lg bg-purple-500/20 border border-purple-400/30 text-purple-300 text-[11px] font-mono uppercase tracking-wider flex items-center gap-1.5">
-            <Flame size={13} className="text-amber-400" /> {currentQuote.category || 'Wisdom'}
-          </span>
-
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setLiked(!liked)}
-              className={`p-2 rounded-xl glass-ui hover:bg-white/20 transition cursor-pointer ${liked ? 'text-rose-400 bg-rose-500/20' : 'text-gray-300'}`}
-              title="Favorite"
-            >
-              <Heart size={16} className={liked ? 'fill-rose-400' : ''} />
-            </button>
-            <button
-              onClick={handleCopy}
-              className="p-2 rounded-xl glass-ui hover:bg-white/20 transition text-gray-300 cursor-pointer"
-              title="Copy quote"
-            >
-              {copied ? <Check size={16} className="text-emerald-400" /> : <Copy size={16} />}
-            </button>
+          <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-cyan-500/20 to-fuchsia-500/20 border border-white/15 flex items-center justify-center text-cyan-300 shadow-inner">
+            <Quote size={18} />
           </div>
         </div>
 
-        <div className="my-6">
-          <p className="text-xl md:text-2xl lg:text-3xl font-serif font-medium leading-relaxed tracking-wide text-gray-100">
-            "{currentQuote.quote}"
+        {/* Center Spotlight Quote Typography */}
+        <div
+          key={quoteKey}
+          className="relative z-10 py-4 sm:py-6 space-y-4 text-center sm:text-left animate-fade-in"
+        >
+          <p className="text-xl sm:text-3xl font-extrabold leading-snug tracking-tight bg-gradient-to-br from-white via-cyan-100 to-indigo-200 bg-clip-text text-transparent select-text">
+            &ldquo;{currentQuote.quote}&rdquo;
           </p>
-          <p className="text-sm md:text-base font-bold text-purple-300 mt-4 tracking-wider flex items-center gap-2">
-            — {currentQuote.author}
-          </p>
+
+          <div className="flex items-center justify-center sm:justify-start gap-2 pt-1">
+            <span className="w-6 h-[1.5px] rounded-full bg-gradient-to-r from-cyan-400 to-fuchsia-500" />
+            <span className="text-xs sm:text-sm font-mono font-bold tracking-wide text-cyan-300">
+              {currentQuote.author}
+            </span>
+          </div>
         </div>
 
-        <div className="flex items-center justify-between pt-4 border-t border-white/10 text-xs">
-          <span className="text-gray-400 text-[11px]">
-            {copied ? 'Copied to clipboard! 📋' : 'Press "New Quote" for instant inspiration'}
-          </span>
+        {/* Bottom Action Bar */}
+        <div className="relative z-10 flex items-center justify-between gap-3 pt-4 border-t border-white/10">
           <button
-            onClick={handleManualShuffle}
-            className="px-4 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:opacity-90 font-bold transition flex items-center gap-1.5 cursor-pointer shadow-lg shadow-purple-600/30 text-xs"
+            type="button"
+            onClick={handleNewQuote}
+            disabled={loading}
+            className="px-6 py-3 rounded-2xl bg-gradient-to-r from-cyan-500 via-indigo-500 to-fuchsia-500 hover:opacity-95 active:scale-95 text-xs sm:text-sm font-bold text-white flex items-center gap-2 transition-all cursor-pointer shadow-[0_10px_28px_rgba(99,102,241,0.35)]"
           >
-            <RefreshCw size={13} className={loading ? 'animate-spin' : ''} /> Shuffle
+            <RefreshCw size={15} className={loading ? "animate-spin" : ""} />
+            <span>Shuffle Mindset</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleCopyQuote}
+            className="px-4 py-3 rounded-2xl bg-white/[0.05] hover:bg-white/[0.12] active:scale-95 border border-white/12 text-xs font-semibold text-zinc-200 flex items-center gap-2 transition-all cursor-pointer"
+          >
+            {copied ? (
+              <>
+                <Check size={15} className="text-emerald-400" />
+                <span className="text-emerald-400">Copied</span>
+              </>
+            ) : (
+              <>
+                <Copy size={15} className="text-cyan-300" />
+                <span>Copy Quote</span>
+              </>
+            )}
           </button>
         </div>
       </div>
 
-      {/* Micro-Principles */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-        <div className="p-4 rounded-2xl bg-black/25 border border-white/10">
-          <h4 className="font-bold text-purple-300 mb-1 flex items-center gap-1.5">
-            <Bookmark size={13} /> The 2-Minute Rule
-          </h4>
-          <p className="text-gray-300 text-[11px] leading-relaxed">
-            If an incoming task takes less than two minutes to complete, do it immediately rather than scheduling it.
-          </p>
-        </div>
-
-        <div className="p-4 rounded-2xl bg-black/25 border border-white/10">
-          <h4 className="font-bold text-sky-300 mb-1 flex items-center gap-1.5">
-            <Sparkles size={13} /> Deep Work Blocks
-          </h4>
-          <p className="text-gray-300 text-[11px] leading-relaxed">
-            Protect 90 minutes of zero-notification focus every morning for your highest-priority objective.
-          </p>
-        </div>
-
-        <div className="p-4 rounded-2xl bg-black/25 border border-white/10">
-          <h4 className="font-bold text-emerald-300 mb-1 flex items-center gap-1.5">
-            <Share2 size={13} /> Consistency over Intensity
-          </h4>
-          <p className="text-gray-300 text-[11px] leading-relaxed">
-            1% improvement every day results in 37x compounding progress by the end of a single year.
-          </p>
-        </div>
+      {/* Subtle Bottom Zen Hint */}
+      <div className="mt-4 flex items-center gap-1.5 text-[11px] font-mono text-zinc-500">
+        <Sparkles size={12} className="text-cyan-400/70" />
+        <span>Focus your mind • One thought at a time</span>
       </div>
     </div>
   );

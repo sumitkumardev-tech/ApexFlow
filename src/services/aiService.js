@@ -1,53 +1,93 @@
-import { GoogleGenAI } from '@google/genai';
+import { getAuthToken } from "../components/AuthGate";
 
-export async function askApexAIStream(prompt, userApiKey, conversationHistory = [], onChunk) {
-  const activeKey = (userApiKey && userApiKey.trim()) || import.meta.env.VITE_GEMINI_API_KEY;
+const API_BASE = (import.meta.env.VITE_API_URL || "http://localhost:5000/api").replace(
+  /\/$/,
+  ""
+);
 
-  if (!activeKey) {
-    throw new Error('API Key missing. Please check .env.local file.');
+export async function askApexAIStream(
+  prompt,
+  history = [],
+  onChunk,
+  options = {}
+) {
+  const { signal, workspaceContext = "", isVoice = false } = options;
+  const token = getAuthToken();
+
+  if (!token) {
+    throw new Error("Please log in to use Apex AI.");
   }
 
-  const ai = new GoogleGenAI({ apiKey: activeKey });
-
-  // Only keep the last 4 messages to reduce payload lag
-  const trimmedHistory = conversationHistory.slice(-4).map((msg) => ({
-    role: msg.role === 'user' ? 'user' : 'model',
-    parts: [{ text: msg.text }]
-  }));
-
-  const formattedContents = [
-    {
-      role: 'user',
-      parts: [
-        {
-          text: 'You are Apex AI, an ultra-fast, concise coding and productivity assistant. Keep answers direct and snappy.'
-        }
-      ]
+  const res = await fetch(`${API_BASE}/ai/chat`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
     },
-    ...trimmedHistory,
-    {
-      role: 'user',
-      parts: [{ text: prompt }]
-    }
-  ];
-
-  const responseStream = await ai.models.generateContentStream({
-    model: 'gemini-3.6-flash',
-    contents: formattedContents,
-    config: {
-      temperature: 0.7,
-      maxOutputTokens: 1024,
-    }
+    signal,
+    body: JSON.stringify({
+      prompt,
+      history,
+      workspaceContext,
+      isVoice,
+    }),
   });
 
-  let fullText = '';
-  for await (const chunk of responseStream) {
-    const chunkText = chunk.text;
-    fullText += chunkText;
-    if (onChunk) {
-      onChunk(fullText);
+  if (!res.ok) {
+    let errMsg = `AI request failed (${res.status})`;
+    try {
+      const errData = await res.json();
+      if (errData?.error) errMsg = errData.error;
+    } catch {
+      // Fallback status message
+    }
+    throw new Error(errMsg);
+  }
+
+  if (!res.body) {
+    throw new Error("Streaming response unavailable.");
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder("utf-8");
+  let buffer = "";
+  let accumulated = "";
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop() || "";
+
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed.startsWith("data:")) continue;
+      const raw = trimmed.slice(5).trim();
+      if (!raw) continue;
+
+      let payload;
+      try {
+        payload = JSON.parse(raw);
+      } catch {
+        continue;
+      }
+
+      if (payload.error) {
+        throw new Error(payload.error);
+      }
+      if (payload.delta) {
+        accumulated += payload.delta;
+        if (typeof onChunk === "function") {
+          onChunk(accumulated);
+        }
+      }
+      if (payload.done) {
+        return accumulated;
+      }
     }
   }
 
-  return fullText;
+  return accumulated;
 }

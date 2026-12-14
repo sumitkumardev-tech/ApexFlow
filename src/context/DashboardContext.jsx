@@ -1,127 +1,205 @@
-import { useState, useEffect } from 'react';
-import { playNotificationSound } from '../utils/audio';
-import { wallpapersList } from '../constants/wallpapers';
-import { DashboardContext, useDashboard } from './dashboard-context';
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { playNotificationSound } from "../utils/audio";
+import { wallpapersList } from "../constants/wallpapers";
+import { useWorkspaceCloudSync } from "../hooks/useWorkspaceCloudSync";
 
-// eslint-disable-next-line react-refresh/only-export-components
-export { DashboardContext, useDashboard };
+export const DashboardContext = createContext(null);
 
-const defaultHabits = [
-  { id: 1, name: 'DSA / LeetCode (2 Problems)', category: 'Coding', icon: 'Code', streak: 4, history: {} },
-  { id: 2, name: 'Deep Work (90 Mins)', category: 'Focus', icon: 'Brain', streak: 6, history: {} },
-  { id: 3, name: 'Daily Workout / Gym', category: 'Health', icon: 'Flame', streak: 3, history: {} },
-  { id: 4, name: 'Read Tech / Cyber Article', category: 'Learning', icon: 'BookOpen', streak: 2, history: {} },
-];
-
-const defaultNotes = [
-  {
-    id: '1',
-    title: 'Daily Scratchpad',
-    content: `# ApexFlow Scratchpad 🚀\n- [x] Set up AI workspace\n- [ ] Complete daily study block\n\n\`\`\`javascript\nconsole.log("Peak focus achieved!");\n\`\`\``,
-    updatedAt: new Date().toISOString()
+export function useDashboard() {
+  const ctx = useContext(DashboardContext);
+  if (!ctx) {
+    throw new Error("useDashboard must be used within a DashboardProvider");
   }
+  return ctx;
+}
+
+const DEFAULT_WALLPAPER =
+  wallpapersList?.[0]?.url ||
+  "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=2064&auto=format&fit=crop";
+
+const DEFAULT_TODOS = [
+  {
+    id: 1,
+    text: "Complete core ApexFlow workspace setup",
+    tag: "Dev",
+    completed: false,
+    starred: true,
+  },
+  {
+    id: 2,
+    text: "Review daily goals & 25-min deep focus session",
+    tag: "Study",
+    completed: false,
+    starred: false,
+  },
 ];
+
+const DEFAULT_GOALS = [
+  { id: 1, title: "Complete 2 Deep Work Pomodoro Sessions", completed: false },
+  { id: 2, title: "Ship clean code & push to GitHub", completed: false },
+];
+
+const DEFAULT_HABITS = [
+  {
+    id: 1,
+    name: "60 Min Focused Coding",
+    category: "Coding",
+    streak: 1,
+    history: {},
+  },
+  {
+    id: 2,
+    name: "Zero-Distraction Morning Sprint",
+    category: "Focus",
+    streak: 0,
+    history: {},
+  },
+];
+
+function readStorage(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw === null) return fallback;
+    return JSON.parse(raw);
+  } catch {
+    return fallback;
+  }
+}
 
 export function DashboardProvider({ children }) {
-  const [userName, setUserName] = useState(() => localStorage.getItem('dash_user') || 'Sumit');
-  const [userBio, setUserBio] = useState(() => localStorage.getItem('dash_bio') || 'Full-Stack Developer');
-  const [userAvatar, setUserAvatar] = useState(() => localStorage.getItem('dash_avatar') || '');
-  
-  const [isDarkMode, setIsDarkMode] = useState(true);
-  const [activeTab, setActiveTab] = useState('Home');
-  const [bgImage, setBgImage] = useState(() => {
-    const saved = localStorage.getItem('dash_bg');
-    return saved && saved.startsWith('http') ? saved : wallpapersList[0].url;
-  });
+  const [activeTab, setActiveTab] = useState("Home");
 
-  const [soundEnabled, setSoundEnabled] = useState(() => {
-    const saved = localStorage.getItem('dash_sound');
-    return saved !== null ? JSON.parse(saved) : true;
-  });
-
-  // Read securely from localStorage or Vite environment variable (.env.local)
-  const [geminiApiKey, setGeminiApiKey] = useState(
-    () => localStorage.getItem('dash_gemini_key') || import.meta.env.VITE_GEMINI_API_KEY || ''
+  // User Profile & Preferences
+  const [userName, setUserName] = useState(() =>
+    readStorage("dash_userName", "Sumit")
+  );
+  const [userBio, setUserBio] = useState(() =>
+    readStorage("dash_userBio", "Cyber Security & Full Stack Dev")
+  );
+  const [userAvatar, setUserAvatar] = useState(() =>
+    readStorage("dash_userAvatar", "")
+  );
+  const [userGender, setUserGender] = useState(() =>
+    readStorage("dash_userGender", "male")
+  );
+  const [hasWelcomed, setHasWelcomed] = useState(() =>
+    readStorage("dash_hasWelcomed", false)
   );
 
+  // Theme & Backdrop
+  const [isDarkMode, setIsDarkMode] = useState(() =>
+    readStorage("dash_isDarkMode", true)
+  );
+  const [bgImage, setBgImage] = useState(() =>
+    readStorage("dash_bgImage", DEFAULT_WALLPAPER)
+  );
+  const [soundEnabled, setSoundEnabled] = useState(() =>
+    readStorage("dash_soundEnabled", true)
+  );
+
+  // Clean up any legacy client-side API key from browser storage
+  useEffect(() => {
+    localStorage.removeItem("dash_geminiApiKey");
+    localStorage.removeItem("dash_groqApiKey");
+  }, []);
+
+  // Core Productivity Entities
+  const [todos, setTodos] = useState(() =>
+    readStorage("dash_todos", DEFAULT_TODOS)
+  );
+  const [goals, setGoals] = useState(() =>
+    readStorage("dash_goals", DEFAULT_GOALS)
+  );
+  const [habits, setHabits] = useState(() =>
+    readStorage("dash_habits", DEFAULT_HABITS)
+  );
+  const [plannerBlocks, setPlannerBlocks] = useState(() =>
+    readStorage("dash_plannerBlocks", [])
+  );
+
+  // Global Pomodoro Timer State
   const [pomoSeconds, setPomoSeconds] = useState(25 * 60);
   const [isPomoRunning, setIsPomoRunning] = useState(false);
+  const [pomoSessions, setPomoSessions] = useState(() =>
+    readStorage("dash_pomoSessions", 0)
+  );
 
-  const [todos, setTodos] = useState(() => {
-    try {
-      const saved = localStorage.getItem('dash_todos');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) return parsed;
-      }
-    } catch {
-      return [
-        { id: 1, text: 'Review ApexFlow UI updates and layout', completed: false, starred: false },
-        { id: 2, text: 'Finish pending programming module', completed: true, starred: true }
-      ];
-    }
-    return [
-      { id: 1, text: 'Review ApexFlow UI updates and layout', completed: false, starred: false },
-      { id: 2, text: 'Finish pending programming module', completed: true, starred: true }
-    ];
-  });
+  const soundEnabledRef = useRef(soundEnabled);
+  useEffect(() => {
+    soundEnabledRef.current = soundEnabled;
+  }, [soundEnabled]);
 
-  const [goals, setGoals] = useState(() => {
-    try {
-      const saved = localStorage.getItem('dash_goals');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) return parsed;
-      }
-    } catch {
-      return [
-        { id: 1, text: 'Complete 3 hours of focused coding & study', completed: true },
-        { id: 2, text: 'Push today’s work to GitHub repository', completed: false }
-      ];
-    }
-    return [
-      { id: 1, text: 'Complete 3 hours of focused coding & study', completed: true },
-      { id: 2, text: 'Push today’s work to GitHub repository', completed: false }
-    ];
-  });
+  // Persist to localStorage
+  useEffect(() => {
+    localStorage.setItem("dash_userName", JSON.stringify(userName));
+  }, [userName]);
 
-  const [habits, setHabits] = useState(() => {
-    try {
-      const saved = localStorage.getItem('dash_habits');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) return parsed;
-      }
-    } catch {
-      return defaultHabits;
-    }
-    return defaultHabits;
-  });
+  useEffect(() => {
+    localStorage.setItem("dash_userBio", JSON.stringify(userBio));
+  }, [userBio]);
 
-  const [notes, setNotes] = useState(() => {
-    try {
-      const saved = localStorage.getItem('dash_scratchpad_notes');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
-    } catch {
-      return defaultNotes;
-    }
-    return defaultNotes;
-  });
+  useEffect(() => {
+    localStorage.setItem("dash_userAvatar", JSON.stringify(userAvatar));
+  }, [userAvatar]);
 
-  // Pomodoro Countdown Timer
+  useEffect(() => {
+    localStorage.setItem("dash_userGender", JSON.stringify(userGender));
+  }, [userGender]);
+
+  useEffect(() => {
+    localStorage.setItem("dash_hasWelcomed", JSON.stringify(hasWelcomed));
+  }, [hasWelcomed]);
+
+  useEffect(() => {
+    localStorage.setItem("dash_isDarkMode", JSON.stringify(isDarkMode));
+  }, [isDarkMode]);
+
+  useEffect(() => {
+    localStorage.setItem("dash_bgImage", JSON.stringify(bgImage));
+  }, [bgImage]);
+
+  useEffect(() => {
+    localStorage.setItem("dash_soundEnabled", JSON.stringify(soundEnabled));
+  }, [soundEnabled]);
+
+  useEffect(() => {
+    localStorage.setItem("dash_todos", JSON.stringify(todos));
+  }, [todos]);
+
+  useEffect(() => {
+    localStorage.setItem("dash_goals", JSON.stringify(goals));
+  }, [goals]);
+
+  useEffect(() => {
+    localStorage.setItem("dash_habits", JSON.stringify(habits));
+  }, [habits]);
+
+  useEffect(() => {
+    localStorage.setItem("dash_plannerBlocks", JSON.stringify(plannerBlocks));
+  }, [plannerBlocks]);
+
+  useEffect(() => {
+    localStorage.setItem("dash_pomoSessions", JSON.stringify(pomoSessions));
+  }, [pomoSessions]);
+
+  // Global Pomodoro Countdown Interval
   useEffect(() => {
     if (!isPomoRunning) return;
 
     const interval = setInterval(() => {
       setPomoSeconds((prev) => {
         if (prev <= 1) {
-          clearInterval(interval);
           setIsPomoRunning(false);
-          if (soundEnabled) {
-            playNotificationSound('complete');
+          setPomoSessions((s) => s + 1);
+          if (soundEnabledRef.current) {
+            playNotificationSound("complete");
           }
           return 0;
         }
@@ -130,162 +208,88 @@ export function DashboardProvider({ children }) {
     }, 1000);
 
     return () => clearInterval(interval);
-  }, [isPomoRunning, soundEnabled]);
+  }, [isPomoRunning]);
 
-  // Synchronize localStorage
-  useEffect(() => { localStorage.setItem('dash_user', userName); }, [userName]);
-  useEffect(() => { localStorage.setItem('dash_bio', userBio); }, [userBio]);
-  useEffect(() => { localStorage.setItem('dash_avatar', userAvatar); }, [userAvatar]);
-  useEffect(() => { localStorage.setItem('dash_bg', bgImage); }, [bgImage]);
-  useEffect(() => { localStorage.setItem('dash_sound', JSON.stringify(soundEnabled)); }, [soundEnabled]);
-  useEffect(() => { localStorage.setItem('dash_gemini_key', geminiApiKey); }, [geminiApiKey]);
-  useEffect(() => { localStorage.setItem('dash_todos', JSON.stringify(todos)); }, [todos]);
-  useEffect(() => { localStorage.setItem('dash_goals', JSON.stringify(goals)); }, [goals]);
-  useEffect(() => { localStorage.setItem('dash_habits', JSON.stringify(habits)); }, [habits]);
-  useEffect(() => { localStorage.setItem('dash_scratchpad_notes', JSON.stringify(notes)); }, [notes]);
+  // Computed Metrics
+  const completedTodos = useMemo(
+    () => (Array.isArray(todos) ? todos.filter((t) => t.completed).length : 0),
+    [todos]
+  );
 
-  // 1. Export JSON Backup
-  const exportBackupData = () => {
-    const backupObject = {
-      app: 'ApexFlow',
-      version: '2.0.0',
-      exportedAt: new Date().toISOString(),
-      user: { name: userName, bio: userBio, avatar: userAvatar },
-      settings: { soundEnabled, bgImage, isDarkMode, geminiApiKey },
-      data: {
-        todos,
-        goals,
-        habits,
-        notes,
-        planner: JSON.parse(localStorage.getItem('dash_planner') || '[]')
-      }
-    };
+  const completedGoals = useMemo(
+    () => (Array.isArray(goals) ? goals.filter((g) => g.completed).length : 0),
+    [goals]
+  );
 
-    const jsonString = `data:text/json;charset=utf-8,${encodeURIComponent(
-      JSON.stringify(backupObject, null, 2)
-    )}`;
-    const downloadAnchor = document.createElement('a');
-    downloadAnchor.setAttribute('href', jsonString);
-    downloadAnchor.setAttribute(
-      'download',
-      `ApexFlow_Backup_${new Date().toISOString().slice(0, 10)}.json`
+  const streak = useMemo(() => {
+    if (!Array.isArray(habits) || habits.length === 0) return 0;
+    return habits.reduce((max, h) => (h.streak > max ? h.streak : max), 0);
+  }, [habits]);
+
+  // Cloud Sync: Auto-load & debounced auto-save to MongoDB (/api/workspace)
+  useWorkspaceCloudSync({
+    todos,
+    setTodos,
+    habits,
+    setHabits,
+    streak,
+    goals,
+    setGoals,
+    plannerBlocks,
+    setPlannerBlocks,
+  });
+
+  const totalPoints = useMemo(() => {
+    return (
+      completedTodos * 5 +
+      completedGoals * 20 +
+      pomoSessions * 15 +
+      streak * 10
     );
-    document.body.appendChild(downloadAnchor);
-    downloadAnchor.click();
-    downloadAnchor.remove();
+  }, [completedTodos, completedGoals, pomoSessions, streak]);
+
+  const value = {
+    activeTab,
+    setActiveTab,
+    userName,
+    setUserName,
+    userBio,
+    setUserBio,
+    userAvatar,
+    setUserAvatar,
+    userGender,
+    setUserGender,
+    hasWelcomed,
+    setHasWelcomed,
+    isDarkMode,
+    setIsDarkMode,
+    bgImage,
+    setBgImage,
+    soundEnabled,
+    setSoundEnabled,
+    todos,
+    setTodos,
+    goals,
+    setGoals,
+    habits,
+    setHabits,
+    plannerBlocks,
+    setPlannerBlocks,
+    pomoSeconds,
+    setPomoSeconds,
+    isPomoRunning,
+    setIsPomoRunning,
+    pomoSessions,
+    setPomoSessions,
+    completedTodos,
+    completedGoals,
+    streak,
+    totalPoints,
   };
-
-  // 2. Import & Restore JSON Backup
-  const importBackupData = (file) => {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        try {
-          const parsed = JSON.parse(e.target.result);
-
-          if (!parsed.data && !parsed.user) {
-            throw new Error('Invalid JSON structure: missing ApexFlow schema.');
-          }
-
-          if (parsed.user) {
-            if (parsed.user.name) setUserName(parsed.user.name);
-            if (parsed.user.bio) setUserBio(parsed.user.bio);
-            if (parsed.user.avatar) setUserAvatar(parsed.user.avatar);
-          }
-
-          if (parsed.settings) {
-            if (parsed.settings.soundEnabled !== undefined) setSoundEnabled(parsed.settings.soundEnabled);
-            if (parsed.settings.bgImage) setBgImage(parsed.settings.bgImage);
-            if (parsed.settings.isDarkMode !== undefined) setIsDarkMode(parsed.settings.isDarkMode);
-            if (parsed.settings.geminiApiKey) setGeminiApiKey(parsed.settings.geminiApiKey);
-          }
-
-          if (parsed.data) {
-            if (Array.isArray(parsed.data.todos)) setTodos(parsed.data.todos);
-            if (Array.isArray(parsed.data.goals)) setGoals(parsed.data.goals);
-            if (Array.isArray(parsed.data.habits)) setHabits(parsed.data.habits);
-            if (Array.isArray(parsed.data.notes)) setNotes(parsed.data.notes);
-            if (Array.isArray(parsed.data.planner)) {
-              localStorage.setItem('dash_planner', JSON.stringify(parsed.data.planner));
-            }
-          }
-
-          resolve({ success: true, message: 'ApexFlow data restored successfully!' });
-        } catch (err) {
-          reject(new Error(err.message || 'Corrupted or invalid JSON file.'));
-        }
-      };
-      reader.onerror = () => reject(new Error('Failed to read backup file.'));
-      reader.readAsText(file);
-    });
-  };
-
-  // 3. Reset All Workspace Data
-  const resetAllData = () => {
-    localStorage.clear();
-    setUserName('Sumit');
-    setUserBio('Full-Stack Developer');
-    setUserAvatar('');
-    setGeminiApiKey(import.meta.env.VITE_GEMINI_API_KEY || '');
-    setTodos([
-      { id: 1, text: 'Review ApexFlow UI updates and layout', completed: false, starred: false },
-      { id: 2, text: 'Finish pending programming module', completed: true, starred: true }
-    ]);
-    setGoals([
-      { id: 1, text: 'Complete 3 hours of focused coding & study', completed: true },
-      { id: 2, text: 'Push today’s work to GitHub repository', completed: false }
-    ]);
-    setHabits(defaultHabits);
-    setNotes(defaultNotes);
-    setBgImage(wallpapersList[0].url);
-  };
-
-  const completedTodos = todos.filter((t) => t.completed).length;
-  const completedGoals = goals.filter((g) => g.completed).length;
-  const totalPoints = completedTodos * 5 + completedGoals * 10 + 10;
 
   return (
-    <DashboardContext.Provider
-      value={{
-        userName,
-        setUserName,
-        userBio,
-        setUserBio,
-        userAvatar,
-        setUserAvatar,
-        isDarkMode,
-        setIsDarkMode,
-        activeTab,
-        setActiveTab,
-        bgImage,
-        setBgImage,
-        soundEnabled,
-        setSoundEnabled,
-        geminiApiKey,
-        setGeminiApiKey,
-        pomoSeconds,
-        setPomoSeconds,
-        isPomoRunning,
-        setIsPomoRunning,
-        todos,
-        setTodos,
-        goals,
-        setGoals,
-        habits,
-        setHabits,
-        notes,
-        setNotes,
-        totalPoints,
-        completedTodos,
-        completedGoals,
-        exportBackupData,
-        importBackupData,
-        resetAllData
-      }}
-    >
+    <DashboardContext.Provider value={value}>
       {children}
     </DashboardContext.Provider>
   );
 }
-
-export default DashboardProvider;

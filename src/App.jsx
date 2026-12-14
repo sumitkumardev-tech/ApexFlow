@@ -1,61 +1,85 @@
-import { DashboardProvider, useDashboard } from './context/DashboardContext';
-import WelcomeModal from './components/WelcomeModal';
-import Sidebar from './components/Sidebar';
-import FloatingScratchpad from './components/FloatingScratchpad';
+import React, { useEffect, useState } from "react";
+import { DashboardProvider, useDashboard } from "./context/DashboardContext";
+import AuthGate, { getActiveSession } from "./components/AuthGate";
+import TopNavbar from "./components/TopNavbar";
 
-import HomeView from './views/HomeView';
-import TodoView from './views/TodoView';
-import PlannerView from './views/PlannerView';
-import HabitsView from './views/HabitsView';
-import PomodoroView from './views/PomodoroView';
-import GoalsView from './views/GoalsView';
-import MotivationView from './views/MotivationView';
-import WeatherView from './views/WeatherView';
-import AIChatView from './views/AIChatView';
+import HomeView from "./views/HomeView";
+import TodoView from "./views/TodoView";
+import PlannerView from "./views/PlannerView";
+import HabitsView from "./views/HabitsView";
+import PomodoroView from "./views/PomodoroView";
+import GoalsView from "./views/GoalsView";
+import MotivationView from "./views/MotivationView";
+import WeatherView from "./views/WeatherView";
+import AIChatView from "./views/AIChatView";
 
-function DashboardApp() {
-  const { bgImage, isDarkMode, activeTab } = useDashboard();
+const VIEW_MAP = {
+  Home: HomeView,
+  "Todo List": TodoView,
+  "Daily Planner": PlannerView,
+  Habits: HabitsView,
+  "Pomodoro Timer": PomodoroView,
+  "Daily Goals": GoalsView,
+  Motivation: MotivationView,
+  Weather: WeatherView,
+  "Apex AI": AIChatView,
+};
+
+function DashboardLayout() {
+  const { activeTab } = useDashboard();
+  const ActiveComponent = VIEW_MAP[activeTab] || HomeView;
+  const isAIChat = activeTab === "Apex AI";
 
   return (
     <div
-      className={`min-h-screen w-full flex bg-cover bg-center bg-no-repeat transition-all duration-500 relative overflow-hidden ${
-        isDarkMode ? 'dark' : ''
+      className={`relative bg-[#06070B] text-zinc-100 selection:bg-cyan-500/30 selection:text-cyan-100 flex flex-col ${
+        isAIChat ? "h-screen overflow-hidden" : "min-h-screen overflow-x-hidden"
       }`}
-      style={{
-        backgroundImage: `url('${bgImage}')`,
-      }}
     >
-      <div className="absolute inset-0 bg-black/30 pointer-events-none" />
-
-      <WelcomeModal />
-
-      <div className="relative z-10 flex w-full h-screen overflow-hidden">
-        <Sidebar />
-        <main className="flex-1 flex flex-col p-3 md:p-4 md:pr-6 overflow-y-auto pt-16 md:pt-4">
-          <div className="flex-1 pb-4">
-            {activeTab === 'Home' && <HomeView />}
-            {activeTab === 'Todo List' && <TodoView />}
-            {activeTab === 'Daily Planner' && <PlannerView />}
-            {activeTab === 'Habits' && <HabitsView />}
-            {activeTab === 'Pomodoro Timer' && <PomodoroView />}
-            {activeTab === 'Daily Goals' && <GoalsView />}
-            {activeTab === 'Motivation' && <MotivationView />}
-            {activeTab === 'Weather' && <WeatherView />}
-            {activeTab === 'Apex AI' && <AIChatView />}
-          </div>
-        </main>
+      {/* Ambient Cyber-Glass Background Glows */}
+      <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
+        <div className="absolute -top-32 left-1/4 w-[480px] h-[480px] rounded-full bg-cyan-500/[0.07] blur-[130px]" />
+        <div className="absolute top-1/3 -right-24 w-[420px] h-[420px] rounded-full bg-indigo-500/[0.08] blur-[130px]" />
+        <div className="absolute -bottom-32 left-1/3 w-[460px] h-[460px] rounded-full bg-fuchsia-500/[0.06] blur-[130px]" />
       </div>
 
-      {/* Floating Scratchpad Global Widget */}
-      <FloatingScratchpad />
+      {/* Floating Cyber-Glass Navbar */}
+      <TopNavbar isCompact={isAIChat} />
+
+      {/* Main View Container */}
+      <main
+        className={`relative z-10 flex-1 w-full max-w-[1380px] mx-auto px-3 sm:px-6 ${
+          isAIChat
+            ? "min-h-0 py-2.5 overflow-hidden"
+            : "pt-4 pb-10"
+        }`}
+      >
+        <ActiveComponent />
+      </main>
     </div>
   );
 }
 
 export default function App() {
+  const [sessionUser, setSessionUser] = useState(() => getActiveSession());
+
+  useEffect(() => {
+    const syncAuth = () => setSessionUser(getActiveSession());
+    window.addEventListener("apex:auth-changed", syncAuth);
+    window.addEventListener("storage", syncAuth);
+    return () => {
+      window.removeEventListener("apex:auth-changed", syncAuth);
+      window.removeEventListener("storage", syncAuth);
+    };
+  }, []);
+
+  if (!sessionUser) {
+    return <AuthGate onAuthenticated={(user) => setSessionUser(user)} />;
+  }
+
   return (
-    <DashboardProvider>
-      <DashboardApp />
+    <DashboardProvider key={sessionUser.id}>
+      <DashboardLayout />
     </DashboardProvider>
   );
 }
