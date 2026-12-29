@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from "react";
-import ApexLogo from "./ApexLogo";
 import {
   Mail,
   Lock,
@@ -46,23 +45,69 @@ export function logoutApexUser() {
   window.dispatchEvent(new Event("apex:auth-changed"));
 }
 
-export default function AuthGate({ onAuthenticated }) {
-  const [mode, setMode] = useState("login"); // "login" | "signup" | "forgot"
+function FlowLogo({ size = 24 }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M2.5 9c2.5 0 2.5 4.2 5 4.2S10 9 12 9s2.5 4.2 5 4.2S19.5 9 21.5 9"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+      <path
+        d="M2.5 15c2.5 0 2.5 4.2 5 4.2S10 15 12 15s2.5 4.2 5 4.2S19.5 15 21.5 15"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        opacity="0.5"
+      />
+    </svg>
+  );
+}
+
+export default function AuthGate({
+  onAuthenticated,
+  onBackToLanding,
+  initialMode = "login",
+  initialEmail = "",
+}) {
+  const [mode, setMode] = useState(
+    initialMode === "signup" || initialMode === "forgot" ? initialMode : "login"
+  ); // "login" | "signup" | "forgot"
   const [signupStep, setSignupStep] = useState("details"); // "details" | "otp"
   const [forgotStep, setForgotStep] = useState("email"); // "email" | "reset"
 
   const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [gender, setGender] = useState("male");
   const [otp, setOtp] = useState("");
 
   const [showPassword, setShowPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
   const [error, setError] = useState("");
   const [infoMsg, setInfoMsg] = useState("");
   const [loading, setLoading] = useState(false);
   const [resendTimer, setResendTimer] = useState(0);
+
+  useEffect(() => {
+    const fontId = "apex-onest-font";
+    if (!document.getElementById(fontId)) {
+      const link = document.createElement("link");
+      link.id = fontId;
+      link.rel = "stylesheet";
+      link.href =
+        "https://fonts.googleapis.com/css2?family=Onest:wght@400;500&display=swap";
+      document.head.appendChild(link);
+    }
+  }, []);
 
   useEffect(() => {
     if (resendTimer <= 0) return;
@@ -74,7 +119,10 @@ export default function AuthGate({ onAuthenticated }) {
     localStorage.setItem(TOKEN_KEY, token);
     localStorage.setItem(SESSION_KEY, JSON.stringify(user));
     localStorage.setItem("dash_userName", JSON.stringify(user.name));
-    localStorage.setItem("dash_userGender", JSON.stringify(user.gender || "male"));
+    localStorage.setItem(
+      "dash_userGender",
+      JSON.stringify(user.gender || "male")
+    );
     if (user.bio) localStorage.setItem("dash_userBio", JSON.stringify(user.bio));
     window.dispatchEvent(new Event("apex:auth-changed"));
     if (onAuthenticated) onAuthenticated(user);
@@ -279,31 +327,64 @@ export default function AuthGate({ onAuthenticated }) {
       (otp.length !== 6 || newPassword.length < 6));
 
   return (
-    <div className="min-h-screen w-full bg-[#06070B] text-white flex items-center justify-center p-4 relative overflow-hidden">
-      <div className="pointer-events-none absolute -top-32 -left-24 w-96 h-96 rounded-full bg-cyan-500/15 blur-[120px]" />
-      <div className="pointer-events-none absolute -bottom-32 -right-24 w-96 h-96 rounded-full bg-fuchsia-500/15 blur-[120px]" />
+    <div
+      className="min-h-screen w-full bg-[#04050c] text-[#eef0f6] flex flex-col items-center justify-center p-4 pt-24 pb-10 relative overflow-hidden"
+      style={{ fontFamily: '"Onest", sans-serif' }}
+    >
+      {/* Subtle Ambient Glows matching LandingPage */}
+      <div className="pointer-events-none absolute -top-36 left-1/4 w-[460px] h-[460px] rounded-full bg-cyan-500/[0.12] blur-[140px]" />
+      <div className="pointer-events-none absolute -bottom-36 right-1/4 w-[460px] h-[460px] rounded-full bg-fuchsia-500/[0.12] blur-[140px]" />
 
-      <div className="w-full max-w-md rounded-3xl bg-[#0B0C12]/90 backdrop-blur-2xl border border-white/15 p-6 sm:p-8 shadow-[0_28px_80px_rgba(0,0,0,0.92)] relative overflow-hidden animate-fade-in">
-        <div className="pointer-events-none absolute inset-x-10 top-0 h-[2px] bg-gradient-to-r from-cyan-400 via-indigo-500 to-fuchsia-500" />
+      {/* Top Bar with Same LandingPage Logo */}
+      <header className="fixed inset-x-0 top-0 z-20 flex items-center justify-between px-5 sm:px-10 py-5 sm:py-7">
+        <button
+          type="button"
+          onClick={onBackToLanding}
+          className="inline-flex items-center gap-2.5 text-white font-medium text-lg sm:text-[22px] tracking-[-0.01em] cursor-pointer"
+        >
+          <FlowLogo size={24} />
+          <span>ApexFlow</span>
+        </button>
 
+        {onBackToLanding && (
+          <button
+            type="button"
+            onClick={onBackToLanding}
+            className="inline-flex items-center gap-1.5 h-10 sm:h-11 px-4 sm:px-5 rounded-full border border-white/[0.16] bg-white/[0.08] hover:bg-white/[0.14] text-[13.5px] sm:text-[15px] font-medium text-[#eef0f6] backdrop-blur-md transition cursor-pointer"
+          >
+            <ArrowLeft size={15} />
+            <span>Back</span>
+          </button>
+        )}
+      </header>
+
+      {/* Glassmorphic Auth Card */}
+      <div className="w-full max-w-md rounded-3xl bg-white/[0.06] backdrop-blur-2xl border border-white/[0.16] p-6 sm:p-8 shadow-[0_28px_80px_rgba(0,0,0,0.75)] relative overflow-hidden z-10">
         <div className="flex flex-col items-center text-center mb-6">
-          <ApexLogo size={36} showText />
-          <h1 className="mt-4 text-xl sm:text-2xl font-extrabold tracking-tight bg-gradient-to-r from-cyan-300 via-white to-fuchsia-300 bg-clip-text text-transparent">
+          <div className="inline-flex items-center gap-2 text-white mb-3">
+            <FlowLogo size={26} />
+            <span className="text-lg font-medium tracking-[-0.01em]">
+              ApexFlow
+            </span>
+          </div>
+          <h1 className="text-2xl sm:text-[28px] font-medium tracking-[-0.02em] text-[#eef0f6]">
             {headerMeta.title}
           </h1>
-          <p className="text-xs text-zinc-400 mt-1">{headerMeta.subtitle}</p>
+          <p className="text-xs sm:text-[13.5px] text-[#b9becf] mt-1.5 leading-relaxed">
+            {headerMeta.subtitle}
+          </p>
         </div>
 
         {/* Mode Toggle Tabs (hidden during Forgot Password mode) */}
         {mode !== "forgot" ? (
-          <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-white/[0.04] border border-white/10 mb-5">
+          <div className="grid grid-cols-2 gap-1 p-1 rounded-full bg-[#04050c]/60 border border-white/[0.14] mb-6">
             <button
               type="button"
               onClick={() => switchMode("login")}
-              className={`py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
+              className={`h-9 rounded-full text-[13.5px] font-medium transition cursor-pointer ${
                 mode === "login"
-                  ? "bg-gradient-to-r from-cyan-500/25 to-indigo-500/25 border border-cyan-400/40 text-white shadow-sm"
-                  : "text-zinc-400 hover:text-white"
+                  ? "bg-white text-[#2f2f33] shadow-sm"
+                  : "text-[#b9becf] hover:text-white"
               }`}
             >
               Login
@@ -311,10 +392,10 @@ export default function AuthGate({ onAuthenticated }) {
             <button
               type="button"
               onClick={() => switchMode("signup")}
-              className={`py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
+              className={`h-9 rounded-full text-[13.5px] font-medium transition cursor-pointer ${
                 mode === "signup"
-                  ? "bg-gradient-to-r from-indigo-500/25 to-fuchsia-500/25 border border-fuchsia-400/40 text-white shadow-sm"
-                  : "text-zinc-400 hover:text-white"
+                  ? "bg-white text-[#2f2f33] shadow-sm"
+                  : "text-[#b9becf] hover:text-white"
               }`}
             >
               Sign Up
@@ -325,7 +406,7 @@ export default function AuthGate({ onAuthenticated }) {
             <button
               type="button"
               onClick={() => switchMode("login")}
-              className="inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-cyan-300 transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-xs text-[#b9becf] hover:text-white transition cursor-pointer"
             >
               <ArrowLeft size={14} />
               <span>Back to Login</span>
@@ -333,18 +414,18 @@ export default function AuthGate({ onAuthenticated }) {
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-3.5">
+        <form onSubmit={handleSubmit} className="space-y-4">
           {/* SIGNUP STEP 2: OTP INPUT */}
           {mode === "signup" && signupStep === "otp" && (
             <>
               <div>
-                <label className="block text-[11px] font-semibold text-zinc-400 mb-1.5">
+                <label className="block text-[11.5px] font-medium text-[#b9becf] mb-1.5">
                   6-Digit Verification OTP
                 </label>
                 <div className="relative">
                   <KeyRound
                     size={15}
-                    className="absolute left-3.5 top-1/2 -translate-y-1/2 text-cyan-400"
+                    className="absolute left-4 top-1/2 -translate-y-1/2 text-[#b9becf]"
                   />
                   <input
                     type="text"
@@ -354,7 +435,7 @@ export default function AuthGate({ onAuthenticated }) {
                     onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
                     placeholder="• • • • • •"
                     autoFocus
-                    className="w-full pl-10 pr-4 py-3 rounded-xl bg-white/[0.05] border border-cyan-400/45 focus:border-cyan-300 text-center font-mono text-lg font-extrabold tracking-[0.45em] text-white placeholder-zinc-600 focus:outline-none"
+                    className="w-full h-12 pl-10 pr-4 rounded-full bg-[#04050c]/60 border border-white/[0.22] focus:border-white/50 text-center font-mono text-lg font-medium tracking-[0.45em] text-[#eef0f6] placeholder-zinc-600 focus:outline-none"
                   />
                 </div>
               </div>
@@ -367,7 +448,7 @@ export default function AuthGate({ onAuthenticated }) {
                     setError("");
                     setInfoMsg("");
                   }}
-                  className="inline-flex items-center gap-1 text-zinc-400 hover:text-white cursor-pointer"
+                  className="inline-flex items-center gap-1 text-[#b9becf] hover:text-white cursor-pointer"
                 >
                   <ArrowLeft size={13} />
                   <span>Edit Email</span>
@@ -377,7 +458,7 @@ export default function AuthGate({ onAuthenticated }) {
                   type="button"
                   disabled={resendTimer > 0 || loading}
                   onClick={handleSendSignupOtp}
-                  className="inline-flex items-center gap-1 text-cyan-300 hover:text-cyan-200 disabled:text-zinc-500 cursor-pointer"
+                  className="inline-flex items-center gap-1 text-[#eef0f6] hover:text-white disabled:text-zinc-500 cursor-pointer"
                 >
                   <RotateCcw size={12} />
                   <span>
@@ -391,13 +472,13 @@ export default function AuthGate({ onAuthenticated }) {
           {/* FORGOT PASSWORD STEP 1: ENTER EMAIL */}
           {mode === "forgot" && forgotStep === "email" && (
             <div>
-              <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
+              <label className="block text-[11.5px] font-medium text-[#b9becf] mb-1.5">
                 Registered Email Address
               </label>
               <div className="relative">
                 <Mail
                   size={15}
-                  className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500"
+                  className="absolute left-4 top-1/2 -translate-y-1/2 text-[#b9becf]"
                 />
                 <input
                   type="email"
@@ -405,7 +486,7 @@ export default function AuthGate({ onAuthenticated }) {
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@example.com"
                   autoFocus
-                  className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/12 focus:border-cyan-400 text-xs sm:text-sm text-white placeholder-zinc-500 focus:outline-none"
+                  className="w-full h-11 pl-10 pr-4 rounded-full bg-[#04050c]/60 border border-white/[0.16] focus:border-white/45 text-sm text-[#eef0f6] placeholder-[#b9becf]/60 focus:outline-none"
                 />
               </div>
             </div>
@@ -415,13 +496,13 @@ export default function AuthGate({ onAuthenticated }) {
           {mode === "forgot" && forgotStep === "reset" && (
             <>
               <div>
-                <label className="block text-[11px] font-semibold text-zinc-400 mb-1.5">
+                <label className="block text-[11.5px] font-medium text-[#b9becf] mb-1.5">
                   6-Digit Reset OTP
                 </label>
                 <div className="relative">
                   <KeyRound
                     size={15}
-                    className="absolute left-3.5 top-1/2 -translate-y-1/2 text-cyan-400"
+                    className="absolute left-4 top-1/2 -translate-y-1/2 text-[#b9becf]"
                   />
                   <input
                     type="text"
@@ -431,33 +512,35 @@ export default function AuthGate({ onAuthenticated }) {
                     onChange={(e) => setOtp(e.target.value.replace(/\D/g, ""))}
                     placeholder="• • • • • •"
                     autoFocus
-                    className="w-full pl-10 pr-4 py-3 rounded-xl bg-white/[0.05] border border-cyan-400/45 focus:border-cyan-300 text-center font-mono text-lg font-extrabold tracking-[0.45em] text-white placeholder-zinc-600 focus:outline-none"
+                    className="w-full h-12 pl-10 pr-4 rounded-full bg-[#04050c]/60 border border-white/[0.22] focus:border-white/50 text-center font-mono text-lg font-medium tracking-[0.45em] text-[#eef0f6] placeholder-zinc-600 focus:outline-none"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
+                <label className="block text-[11.5px] font-medium text-[#b9becf] mb-1.5">
                   New Password
                 </label>
                 <div className="relative">
                   <Lock
                     size={15}
-                    className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500"
+                    className="absolute left-4 top-1/2 -translate-y-1/2 text-[#b9becf]"
                   />
                   <input
-                    type={showPassword ? "text" : "password"}
+                    type={showNewPassword ? "text" : "password"}
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
                     placeholder="Min. 6 characters"
-                    className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-white/[0.04] border border-white/12 focus:border-cyan-400 text-xs sm:text-sm text-white placeholder-zinc-500 focus:outline-none"
+                    className="w-full h-11 pl-10 pr-11 rounded-full bg-[#04050c]/60 border border-white/[0.16] focus:border-white/45 text-sm text-[#eef0f6] placeholder-[#b9becf]/60 focus:outline-none"
                   />
                   <button
                     type="button"
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-200 cursor-pointer"
+                    onClick={() => setShowNewPassword((prev) => !prev)}
+                    aria-label={showNewPassword ? "Hide password" : "Show password"}
+                    title={showNewPassword ? "Hide password" : "Show password"}
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#b9becf] hover:text-white cursor-pointer"
                   >
-                    {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                    {showNewPassword ? <Eye size={15} /> : <EyeOff size={15} />}
                   </button>
                 </div>
               </div>
@@ -470,7 +553,7 @@ export default function AuthGate({ onAuthenticated }) {
                     setError("");
                     setInfoMsg("");
                   }}
-                  className="inline-flex items-center gap-1 text-zinc-400 hover:text-white cursor-pointer"
+                  className="inline-flex items-center gap-1 text-[#b9becf] hover:text-white cursor-pointer"
                 >
                   <ArrowLeft size={13} />
                   <span>Change Email</span>
@@ -480,7 +563,7 @@ export default function AuthGate({ onAuthenticated }) {
                   type="button"
                   disabled={resendTimer > 0 || loading}
                   onClick={handleSendResetOtp}
-                  className="inline-flex items-center gap-1 text-cyan-300 hover:text-cyan-200 disabled:text-zinc-500 cursor-pointer"
+                  className="inline-flex items-center gap-1 text-[#eef0f6] hover:text-white disabled:text-zinc-500 cursor-pointer"
                 >
                   <RotateCcw size={12} />
                   <span>
@@ -492,58 +575,59 @@ export default function AuthGate({ onAuthenticated }) {
           )}
 
           {/* LOGIN OR SIGNUP STEP 1 FIELDS */}
-          {(mode === "login" || (mode === "signup" && signupStep === "details")) && (
+          {(mode === "login" ||
+            (mode === "signup" && signupStep === "details")) && (
             <>
               {mode === "signup" && (
                 <div>
-                  <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
+                  <label className="block text-[11.5px] font-medium text-[#b9becf] mb-1.5">
                     Full Name
                   </label>
                   <div className="relative">
                     <User
                       size={15}
-                      className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500"
+                      className="absolute left-4 top-1/2 -translate-y-1/2 text-[#b9becf]"
                     />
                     <input
                       type="text"
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="Sumit Kumar"
-                      className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/12 focus:border-cyan-400 text-xs sm:text-sm text-white placeholder-zinc-500 focus:outline-none"
+                      className="w-full h-11 pl-10 pr-4 rounded-full bg-[#04050c]/60 border border-white/[0.16] focus:border-white/45 text-sm text-[#eef0f6] placeholder-[#b9becf]/60 focus:outline-none"
                     />
                   </div>
                 </div>
               )}
 
               <div>
-                <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
+                <label className="block text-[11.5px] font-medium text-[#b9becf] mb-1.5">
                   Email Address
                 </label>
                 <div className="relative">
                   <Mail
                     size={15}
-                    className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500"
+                    className="absolute left-4 top-1/2 -translate-y-1/2 text-[#b9becf]"
                   />
                   <input
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="you@example.com"
-                    className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/12 focus:border-cyan-400 text-xs sm:text-sm text-white placeholder-zinc-500 focus:outline-none"
+                    className="w-full h-11 pl-10 pr-4 rounded-full bg-[#04050c]/60 border border-white/[0.16] focus:border-white/45 text-sm text-[#eef0f6] placeholder-[#b9becf]/60 focus:outline-none"
                   />
                 </div>
               </div>
 
               <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="block text-[11px] font-semibold text-zinc-400">
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-[11.5px] font-medium text-[#b9becf]">
                     Password
                   </label>
                   {mode === "login" && (
                     <button
                       type="button"
                       onClick={() => switchMode("forgot")}
-                      className="text-[11px] font-semibold text-cyan-300 hover:text-cyan-200 transition cursor-pointer"
+                      className="text-[11.5px] font-medium text-[#eef0f6] hover:text-white transition cursor-pointer"
                     >
                       Forgot password?
                     </button>
@@ -552,38 +636,40 @@ export default function AuthGate({ onAuthenticated }) {
                 <div className="relative">
                   <Lock
                     size={15}
-                    className="absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500"
+                    className="absolute left-4 top-1/2 -translate-y-1/2 text-[#b9becf]"
                   />
                   <input
                     type={showPassword ? "text" : "password"}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Min. 6 characters"
-                    className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-white/[0.04] border border-white/12 focus:border-cyan-400 text-xs sm:text-sm text-white placeholder-zinc-500 focus:outline-none"
+                    className="w-full h-11 pl-10 pr-11 rounded-full bg-[#04050c]/60 border border-white/[0.16] focus:border-white/45 text-sm text-[#eef0f6] placeholder-[#b9becf]/60 focus:outline-none"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-200 cursor-pointer"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    title={showPassword ? "Hide password" : "Show password"}
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#b9becf] hover:text-white cursor-pointer"
                   >
-                    {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                    {showPassword ? <Eye size={15} /> : <EyeOff size={15} />}
                   </button>
                 </div>
               </div>
 
               {mode === "signup" && (
                 <div>
-                  <label className="block text-[11px] font-semibold text-zinc-400 mb-1.5">
+                  <label className="block text-[11.5px] font-medium text-[#b9becf] mb-1.5">
                     Gender (Sets Apex AI Voice Tone)
                   </label>
                   <div className="grid grid-cols-2 gap-2.5">
                     <button
                       type="button"
                       onClick={() => setGender("male")}
-                      className={`py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 transition cursor-pointer ${
+                      className={`h-10 rounded-full border text-xs font-medium flex items-center justify-center transition cursor-pointer ${
                         gender === "male"
-                          ? "bg-cyan-500/20 border-cyan-400/60 text-cyan-200 shadow-[0_0_16px_rgba(34,211,238,0.2)]"
-                          : "bg-white/[0.03] border-white/10 text-zinc-400 hover:text-white"
+                          ? "bg-white text-[#2f2f33] border-white"
+                          : "bg-white/[0.06] border-white/[0.14] text-[#b9becf] hover:text-white"
                       }`}
                     >
                       <span>Male</span>
@@ -592,10 +678,10 @@ export default function AuthGate({ onAuthenticated }) {
                     <button
                       type="button"
                       onClick={() => setGender("female")}
-                      className={`py-2.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 transition cursor-pointer ${
+                      className={`h-10 rounded-full border text-xs font-medium flex items-center justify-center transition cursor-pointer ${
                         gender === "female"
-                          ? "bg-fuchsia-500/20 border-fuchsia-400/60 text-fuchsia-200 shadow-[0_0_16px_rgba(217,70,239,0.2)]"
-                          : "bg-white/[0.03] border-white/10 text-zinc-400 hover:text-white"
+                          ? "bg-white text-[#2f2f33] border-white"
+                          : "bg-white/[0.06] border-white/[0.14] text-[#b9becf] hover:text-white"
                       }`}
                     >
                       <span>Female</span>
@@ -607,13 +693,13 @@ export default function AuthGate({ onAuthenticated }) {
           )}
 
           {infoMsg && (
-            <div className="p-2.5 rounded-xl bg-cyan-500/15 border border-cyan-400/40 text-xs text-cyan-200">
+            <div className="px-4 py-2.5 rounded-2xl bg-cyan-500/12 border border-cyan-400/35 text-xs text-cyan-100">
               {infoMsg}
             </div>
           )}
 
           {error && (
-            <div className="p-2.5 rounded-xl bg-rose-500/15 border border-rose-400/40 text-xs text-rose-200">
+            <div className="px-4 py-2.5 rounded-2xl bg-rose-500/12 border border-rose-400/35 text-xs text-rose-200">
               {error}
             </div>
           )}
@@ -621,7 +707,7 @@ export default function AuthGate({ onAuthenticated }) {
           <button
             type="submit"
             disabled={isSubmitDisabled}
-            className="w-full py-3 rounded-2xl bg-gradient-to-r from-indigo-500 via-cyan-500 to-fuchsia-500 hover:opacity-95 disabled:opacity-50 text-xs sm:text-sm font-extrabold text-white shadow-[0_10px_28px_rgba(34,211,238,0.28)] flex items-center justify-center gap-2 transition cursor-pointer mt-2"
+            className="w-full h-11 rounded-full bg-white hover:bg-white/85 disabled:opacity-50 text-[14.5px] font-medium text-[#2f2f33] shadow-sm flex items-center justify-center gap-2 transition cursor-pointer mt-2"
           >
             <span>
               {loading
@@ -639,17 +725,6 @@ export default function AuthGate({ onAuthenticated }) {
             <ArrowRight size={16} />
           </button>
         </form>
-
-        <div className="mt-5 pt-4 border-t border-white/10 flex items-center justify-between text-[11px] text-zinc-500">
-          <span className="inline-flex items-center gap-1">
-            <ShieldCheck size={13} className="text-emerald-400" />
-            Bcrypt + JWT Protected
-          </span>
-          <span className="inline-flex items-center gap-1 text-cyan-300/80">
-            <Sparkles size={12} />
-            Voice Sync Ready
-          </span>
-        </div>
       </div>
     </div>
   );

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { DashboardProvider, useDashboard } from "./context/DashboardContext";
 import AuthGate, { getActiveSession } from "./components/AuthGate";
+import LandingPage from "./components/LandingPage";
 import TopNavbar from "./components/TopNavbar";
 
 import HomeView from "./views/HomeView";
@@ -62,9 +63,18 @@ function DashboardLayout() {
 
 export default function App() {
   const [sessionUser, setSessionUser] = useState(() => getActiveSession());
+  const [showAuth, setShowAuth] = useState(false);
+  const [authInitialMode, setAuthInitialMode] = useState("login");
+  const [authInitialEmail, setAuthInitialEmail] = useState("");
 
   useEffect(() => {
-    const syncAuth = () => setSessionUser(getActiveSession());
+    const syncAuth = () => {
+      const nextSession = getActiveSession();
+      setSessionUser(nextSession);
+      if (!nextSession) {
+        setShowAuth(false);
+      }
+    };
     window.addEventListener("apex:auth-changed", syncAuth);
     window.addEventListener("storage", syncAuth);
     return () => {
@@ -74,7 +84,34 @@ export default function App() {
   }, []);
 
   if (!sessionUser) {
-    return <AuthGate onAuthenticated={(user) => setSessionUser(user)} />;
+    if (!showAuth) {
+      return (
+        <LandingPage
+          onLogin={() => {
+            setAuthInitialMode("login");
+            setAuthInitialEmail("");
+            setShowAuth(true);
+          }}
+          onGetStarted={(prefilledEmail = "") => {
+            setAuthInitialMode("signup");
+            setAuthInitialEmail(prefilledEmail);
+            setShowAuth(true);
+          }}
+        />
+      );
+    }
+
+    return (
+      <AuthGate
+        initialMode={authInitialMode}
+        initialEmail={authInitialEmail}
+        onBackToLanding={() => setShowAuth(false)}
+        onAuthenticated={(user) => {
+          setSessionUser(user);
+          setShowAuth(false);
+        }}
+      />
+    );
   }
 
   return (
