@@ -33,7 +33,7 @@ function FlowLogo({ size = 16 }) {
   );
 }
 
-function AmbientOrbCanvas() {
+function WaveCanvas() {
   const canvasRef = useRef(null);
 
   useEffect(() => {
@@ -51,66 +51,95 @@ function AmbientOrbCanvas() {
       if (!parent) return;
       width = parent.clientWidth;
       height = parent.clientHeight;
-      canvas.width = width * dpr;
-      canvas.height = height * dpr;
+      canvas.width = Math.max(1, Math.floor(width * dpr));
+      canvas.height = Math.max(1, Math.floor(height * dpr));
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
 
     resize();
     window.addEventListener("resize", resize);
 
-    const COLORS = [
-      [34, 211, 238], // Cyan
-      [99, 102, 241], // Indigo
-      [217, 70, 239], // Fuchsia
+    const waves = [
+      {
+        amp: 34,
+        freq: 0.0065,
+        speed: 0.016,
+        phase: 0,
+        yOffset: 0.56,
+        stroke: "rgba(34, 211, 238, 0.52)",
+        fill: "rgba(34, 211, 238, 0.06)",
+        lineWidth: 1.8,
+      },
+      {
+        amp: 48,
+        freq: 0.0048,
+        speed: -0.011,
+        phase: 1.8,
+        yOffset: 0.62,
+        stroke: "rgba(99, 102, 241, 0.45)",
+        fill: "rgba(99, 102, 241, 0.05)",
+        lineWidth: 1.5,
+      },
+      {
+        amp: 26,
+        freq: 0.0085,
+        speed: 0.022,
+        phase: 3.4,
+        yOffset: 0.5,
+        stroke: "rgba(217, 70, 239, 0.36)",
+        fill: "rgba(217, 70, 239, 0.03)",
+        lineWidth: 1.2,
+      },
+      {
+        amp: 58,
+        freq: 0.0036,
+        speed: 0.008,
+        phase: 5.1,
+        yOffset: 0.72,
+        stroke: "rgba(238, 240, 246, 0.22)",
+        fill: "rgba(4, 5, 12, 0.35)",
+        lineWidth: 1.1,
+      },
     ];
 
-    const particles = Array.from({ length: 42 }, () => {
-      const col = COLORS[Math.floor(Math.random() * COLORS.length)];
-      return {
-        x: Math.random() * (width || 900),
-        y: Math.random() * (height || 650),
-        vx: (Math.random() - 0.5) * 0.35,
-        vy: (Math.random() - 0.5) * 0.35,
-        r: Math.random() * 1.8 + 0.8,
-        color: col,
-        phase: Math.random() * Math.PI * 2,
-      };
-    });
+    let tick = 0;
 
-    const render = (time) => {
-      const t = time * 0.001;
+    const render = () => {
+      tick += 1;
       ctx.clearRect(0, 0, width, height);
 
-      for (let i = 0; i < particles.length; i++) {
-        const p = particles[i];
-        p.x += p.vx;
-        p.y += p.vy;
+      for (let wIdx = 0; wIdx < waves.length; wIdx++) {
+        const w = waves[wIdx];
+        const baseY = height * w.yOffset;
 
-        if (p.x < 0) p.x = width;
-        if (p.x > width) p.x = 0;
-        if (p.y < 0) p.y = height;
-        if (p.y > height) p.y = 0;
+        ctx.beginPath();
+        ctx.moveTo(0, height);
 
-        for (let j = i + 1; j < particles.length; j++) {
-          const p2 = particles[j];
-          const dist = Math.hypot(p.x - p2.x, p.y - p2.y);
-          if (dist < 115) {
-            const alpha = (1 - dist / 115) * 0.12;
-            ctx.strokeStyle = `rgba(34, 211, 238, ${alpha})`;
-            ctx.lineWidth = 0.75;
-            ctx.beginPath();
-            ctx.moveTo(p.x, p.y);
-            ctx.lineTo(p2.x, p2.y);
-            ctx.stroke();
-          }
+        for (let x = 0; x <= width + 12; x += 12) {
+          const y =
+            baseY +
+            Math.sin(x * w.freq + tick * w.speed + w.phase) * w.amp +
+            Math.cos(x * w.freq * 0.5 - tick * w.speed * 0.6) * (w.amp * 0.35);
+          ctx.lineTo(x, y);
         }
 
-        const pulse = 0.4 + Math.sin(t * 2 + p.phase) * 0.25;
-        ctx.fillStyle = `rgba(${p.color[0]}, ${p.color[1]}, ${p.color[2]}, ${pulse})`;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.lineTo(width, height);
+        ctx.closePath();
+        ctx.fillStyle = w.fill;
         ctx.fill();
+
+        ctx.beginPath();
+        for (let x = 0; x <= width + 12; x += 12) {
+          const y =
+            baseY +
+            Math.sin(x * w.freq + tick * w.speed + w.phase) * w.amp +
+            Math.cos(x * w.freq * 0.5 - tick * w.speed * 0.6) * (w.amp * 0.35);
+          if (x === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = w.stroke;
+        ctx.lineWidth = w.lineWidth;
+        ctx.stroke();
       }
 
       animId = requestAnimationFrame(render);
@@ -128,7 +157,7 @@ function AmbientOrbCanvas() {
     <canvas
       ref={canvasRef}
       aria-hidden="true"
-      className="pointer-events-none absolute inset-0 w-full h-full z-0 opacity-80"
+      className="pointer-events-none absolute inset-0 w-full h-full z-0"
     />
   );
 }
@@ -173,8 +202,8 @@ export default function HomeView() {
       className="h-full w-full flex flex-col items-center justify-center relative overflow-hidden select-none px-4 text-[#eef0f6]"
       style={{ fontFamily: '"Onest", sans-serif' }}
     >
-      {/* Ambient Cyber-Neural Background */}
-      <AmbientOrbCanvas />
+      {/* Automatic Flowing Wave Background (No cursor interaction) */}
+      <WaveCanvas />
 
       {/* Radial Scrim matching LandingPage */}
       <div
