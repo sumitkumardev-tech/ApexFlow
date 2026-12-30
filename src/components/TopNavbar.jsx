@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
 import { useDashboard } from "../context/DashboardContext";
-import ApexLogo from "./ApexLogo";
 import ProfileModal from "./ProfileModal";
 import SettingsModal from "./SettingsModal";
 import {
@@ -31,11 +30,37 @@ const API_BASE = (import.meta.env.VITE_API_URL || "http://localhost:5000/api").r
   ""
 );
 
+function FlowLogo({ size = 18 }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M2.5 9c2.5 0 2.5 4.2 5 4.2S10 9 12 9s2.5 4.2 5 4.2S19.5 9 21.5 9"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+      <path
+        d="M2.5 15c2.5 0 2.5 4.2 5 4.2S10 15 12 15s2.5 4.2 5 4.2S19.5 15 21.5 15"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        opacity="0.5"
+      />
+    </svg>
+  );
+}
+
 const ALL_NAV_ITEMS = [
   { id: "Home", label: "Home", desc: "Command center & widgets", icon: Home },
   { id: "Todo List", label: "Tasks", desc: "Action queue & priorities", icon: CheckSquare },
   { id: "Daily Planner", label: "Planner", desc: "Time-blocked schedule", icon: Calendar },
-  { id: "Habits", label: "Habits", desc: "7-day streak matrix", icon: Zap },
+  { id: "Habits", label: "Habits", desc: "21-day streak matrix", icon: Zap },
   { id: "Pomodoro Timer", label: "Focus", desc: "Deep work timer & audio", icon: Timer },
   { id: "Daily Goals", label: "Goals", desc: "Daily milestone tracker", icon: Target },
   { id: "Motivation", label: "Mindset", desc: "Curated quotes & focus", icon: Quote },
@@ -63,6 +88,18 @@ export default function TopNavbar({ isCompact = false }) {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [avatarFailed, setAvatarFailed] = useState(false);
+
+  useEffect(() => {
+    const fontId = "apex-onest-font";
+    if (!document.getElementById(fontId)) {
+      const link = document.createElement("link");
+      link.id = fontId;
+      link.rel = "stylesheet";
+      link.href =
+        "https://fonts.googleapis.com/css2?family=Onest:wght@400;500&display=swap";
+      document.head.appendChild(link);
+    }
+  }, []);
 
   // Verify JWT session & sync profile from MongoDB on mount
   useEffect(() => {
@@ -138,7 +175,10 @@ export default function TopNavbar({ isCompact = false }) {
     return `${m}:${s}`;
   };
 
-  const collapsed = isCompact && !isHovered;
+  // Keep navbar in the same normal state on Apex AI as on all other sections
+  const effectiveCompact = activeTab === "Apex AI" ? false : isCompact;
+  const collapsed = effectiveCompact && !isHovered;
+
   const displayName = userName || "Sumit";
   const showAvatar = Boolean(userAvatar?.trim()) && !avatarFailed;
 
@@ -157,51 +197,55 @@ export default function TopNavbar({ isCompact = false }) {
       {/* ========================================================
           MOBILE COMPACT GLASS BAR (md:hidden)
          ======================================================== */}
-      <header className="md:hidden sticky top-0 z-40 px-3 pt-2.5 pb-1 pointer-events-none">
-        <div className="pointer-events-auto flex items-center justify-between gap-2 px-2.5 py-2 rounded-2xl bg-[#0B0C12]/90 backdrop-blur-2xl border border-white/15 shadow-[0_12px_32px_rgba(0,0,0,0.85)] relative overflow-hidden">
-          <div className="pointer-events-none absolute inset-x-6 top-0 h-[1.5px] bg-gradient-to-r from-cyan-400 via-indigo-500 to-fuchsia-500 opacity-85" />
-
-          {/* Left: Menu + Active Section Title */}
+      <header
+        style={{ fontFamily: '"Onest", sans-serif' }}
+        className="md:hidden sticky top-0 z-40 px-3 pt-2.5 pb-1 pointer-events-none"
+      >
+        <div className="pointer-events-auto flex items-center justify-between gap-2 px-2.5 py-2 rounded-full bg-[#04050c]/88 backdrop-blur-2xl border border-white/[0.16] shadow-[0_14px_36px_rgba(0,0,0,0.75)] relative overflow-hidden">
           <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
               onClick={() => setIsMobileMenuOpen((prev) => !prev)}
               aria-label={isMobileMenuOpen ? "Close menu" : "Open menu"}
               aria-expanded={isMobileMenuOpen}
-              className="p-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-white active:scale-95 transition cursor-pointer shrink-0"
+              className="h-9 w-9 rounded-full bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.16] text-[#eef0f6] active:scale-95 flex items-center justify-center transition cursor-pointer shrink-0"
             >
               {isMobileMenuOpen ? (
-                <X size={18} className="text-cyan-300" />
+                <X size={17} className="text-cyan-300" />
               ) : (
-                <Menu size={18} />
+                <Menu size={17} />
               )}
             </button>
 
             <div className="flex items-center gap-1.5 min-w-0">
-              <span className="text-xs font-extrabold tracking-tight text-white truncate">
+              <span className="text-xs font-medium tracking-tight text-[#eef0f6] truncate whitespace-nowrap">
                 {currentNavObj.label}
               </span>
               {isPomoRunning && (
-                <span className="px-1.5 py-0.5 rounded-md bg-rose-500/20 border border-rose-400/40 text-rose-200 text-[10px] font-mono font-bold animate-pulse">
+                <span className="px-2 py-0.5 rounded-full bg-rose-500/20 border border-rose-400/40 text-rose-200 text-[10px] font-medium tabular-nums whitespace-nowrap shrink-0 animate-pulse">
                   {formatMiniPomo(pomoSeconds)}
                 </span>
               )}
             </div>
           </div>
 
-          {/* Right: Quick Apex AI Button */}
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => handleSelectTab("Apex AI")}
               title="Open Apex AI"
-              className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-bold flex items-center gap-1 transition cursor-pointer ${
+              className={`h-9 px-3.5 rounded-full border text-xs font-medium flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                 activeTab === "Apex AI"
-                  ? "bg-gradient-to-r from-cyan-500/30 to-fuchsia-500/30 border-cyan-400/60 text-white shadow-[0_0_14px_rgba(34,211,238,0.25)]"
-                  : "bg-fuchsia-500/15 border-fuchsia-400/35 text-fuchsia-200"
+                  ? "bg-white text-[#2f2f33] border-white shadow-sm"
+                  : "bg-white/[0.08] hover:bg-white/[0.14] border-white/[0.16] text-[#eef0f6]"
               }`}
             >
-              <Bot size={13} className="text-cyan-300" />
+              <Bot
+                size={13}
+                className={
+                  activeTab === "Apex AI" ? "text-[#2f2f33]" : "text-cyan-300"
+                }
+              />
               <span>AI</span>
             </button>
           </div>
@@ -209,34 +253,37 @@ export default function TopNavbar({ isCompact = false }) {
       </header>
 
       {/* ========================================================
-          DESKTOP FLOATING CYBER-GLASS DOCK (hidden md:block)
+          DESKTOP FLOATING GLASS DOCK (hidden md:block)
          ======================================================== */}
-      <header className="hidden md:block sticky top-0 z-40 w-full px-4 lg:px-6 pt-3 pb-1.5 pointer-events-none">
+      <header
+        style={{ fontFamily: '"Onest", sans-serif' }}
+        className="hidden md:block sticky top-0 z-40 w-full px-4 lg:px-6 pt-3 pb-1.5 pointer-events-none"
+      >
         <nav
           onMouseEnter={() => setIsHovered(true)}
           onMouseLeave={() => setIsHovered(false)}
           aria-label="Primary Navigation"
-          className={`pointer-events-auto mx-auto rounded-2xl bg-[#090A10]/88 backdrop-blur-2xl border border-white/[0.13] shadow-[0_18px_45px_-12px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.08)] transition-all duration-300 relative ${
-            collapsed ? "max-w-4xl px-3 py-1.5" : "max-w-[1260px] px-4 py-2"
-          }`}
+          className="pointer-events-auto mx-auto max-w-[1260px] px-4 py-2 rounded-full bg-[#04050c]/85 backdrop-blur-2xl border border-white/[0.16] shadow-[0_20px_50px_rgba(0,0,0,0.72)] relative"
         >
-          {/* Top Subtle Gradient Hairline */}
-          <div className="pointer-events-none absolute inset-x-10 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-cyan-400/80 to-transparent" />
-
-          <div className="flex items-center justify-between gap-2.5">
-            {/* Left: Brand Logo */}
+          <div className="flex items-center justify-between gap-2.5 whitespace-nowrap">
+            {/* Left: FlowLogo Brand Pill */}
             <button
               type="button"
               onClick={() => handleSelectTab("Home")}
-              className="flex items-center gap-2 shrink-0 cursor-pointer focus:outline-none group"
+              className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/[0.14] text-[#eef0f6] whitespace-nowrap shrink-0 cursor-pointer focus:outline-none transition-colors"
               title="ApexFlow Home"
             >
-              <ApexLogo size={27} showText={!collapsed} />
+              <FlowLogo size={18} />
+              {!collapsed && (
+                <span className="text-xs font-medium tracking-tight">
+                  ApexFlow
+                </span>
+              )}
             </button>
 
-            {/* Center: Clean Segmented Navigation Track + Elevated AI Button */}
-            <div className="flex items-center gap-1.5 min-w-0">
-              <div className="flex items-center gap-0.5 p-1 rounded-xl bg-white/[0.03] border border-white/[0.07]">
+            {/* Center: Segmented Pill Track + Apex AI Pill */}
+            <div className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
+              <div className="flex items-center gap-0.5 p-1 rounded-full bg-white/[0.05] border border-white/[0.12] shrink-0">
                 {coreNavItems.map((item) => {
                   const Icon = item.icon;
                   const isActive = activeTab === item.id;
@@ -254,18 +301,18 @@ export default function TopNavbar({ isCompact = false }) {
                       type="button"
                       onClick={() => handleSelectTab(item.id)}
                       title={item.label}
-                      className={`relative flex items-center gap-1.5 rounded-lg font-medium transition-all duration-200 cursor-pointer shrink-0 ${
-                        collapsed ? "px-2.5 py-1.5" : "px-2.5 lg:px-3 py-1.5 text-xs"
+                      className={`relative flex items-center gap-1.5 rounded-full font-medium whitespace-nowrap shrink-0 transition-colors duration-200 cursor-pointer ${
+                        collapsed ? "px-2.5 py-1.5" : "px-3 py-1.5 text-xs"
                       } ${
                         isActive
-                          ? "bg-gradient-to-b from-white/[0.14] to-white/[0.07] text-white shadow-[0_2px_10px_rgba(0,0,0,0.4),inset_0_1px_0_rgba(255,255,255,0.18)]"
-                          : "text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.05]"
+                          ? "bg-white text-[#2f2f33] shadow-sm"
+                          : "text-[#b9becf] hover:text-white hover:bg-white/[0.08]"
                       }`}
                     >
                       <Icon
                         size={14}
-                        className={`shrink-0 transition-colors ${
-                          isActive ? "text-cyan-300" : "text-zinc-400"
+                        className={`shrink-0 ${
+                          isActive ? "text-[#2f2f33]" : "text-[#b9becf]"
                         }`}
                       />
                       {!collapsed && (
@@ -274,52 +321,57 @@ export default function TopNavbar({ isCompact = false }) {
 
                       {badgeText !== null && (
                         <span
-                          className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold leading-none ${
+                          className={`px-1.5 py-0.5 rounded-full text-[10px] font-medium leading-none tabular-nums shrink-0 ${
                             item.id === "Pomodoro Timer"
                               ? "bg-rose-500/25 text-rose-200 border border-rose-400/40 animate-pulse"
-                              : "bg-cyan-500/20 text-cyan-200 border border-cyan-400/35"
+                              : isActive
+                              ? "bg-[#04050c]/15 text-[#2f2f33]"
+                              : "bg-white/[0.12] text-[#eef0f6]"
                           }`}
                         >
                           {badgeText}
                         </span>
-                      )}
-
-                      {isActive && (
-                        <span className="absolute bottom-0 inset-x-2.5 h-[2px] rounded-full bg-gradient-to-r from-cyan-400 to-indigo-400" />
                       )}
                     </button>
                   );
                 })}
               </div>
 
-              {/* Dedicated Elevated Apex AI Copilot Pill */}
+              {/* Dedicated Apex AI Copilot Pill */}
               {aiNavItem && (
                 <button
                   type="button"
                   onClick={() => handleSelectTab(aiNavItem.id)}
                   title="Apex AI Copilot"
-                  className={`relative flex items-center gap-1.5 rounded-xl font-bold transition-all duration-200 cursor-pointer shrink-0 ${
-                    collapsed ? "px-2.5 py-2" : "px-3 py-2 text-xs"
+                  className={`relative flex items-center gap-1.5 rounded-full font-medium border whitespace-nowrap shrink-0 transition-colors duration-200 cursor-pointer ${
+                    collapsed ? "px-3 py-1.5" : "px-3.5 py-1.5 text-xs"
                   } ${
                     activeTab === aiNavItem.id
-                      ? "bg-gradient-to-r from-cyan-500/30 via-indigo-500/30 to-fuchsia-500/30 border border-cyan-400/60 text-white shadow-[0_0_20px_rgba(34,211,238,0.28)]"
-                      : "bg-gradient-to-r from-cyan-500/12 via-indigo-500/12 to-fuchsia-500/12 hover:from-cyan-500/22 hover:to-fuchsia-500/22 border border-fuchsia-400/30 hover:border-cyan-400/50 text-cyan-100"
+                      ? "bg-white text-[#2f2f33] border-white shadow-sm"
+                      : "bg-white/[0.08] hover:bg-white/[0.15] border-white/[0.16] text-[#eef0f6]"
                   }`}
                 >
-                  <Sparkles size={13} className="text-fuchsia-300 shrink-0" />
+                  <Sparkles
+                    size={13}
+                    className={`shrink-0 ${
+                      activeTab === aiNavItem.id
+                        ? "text-[#2f2f33]"
+                        : "text-cyan-300"
+                    }`}
+                  />
                   {!collapsed && <span>Apex AI</span>}
                 </button>
               )}
             </div>
 
             {/* Right: Settings, Profile Avatar & Logout */}
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 shrink-0 whitespace-nowrap">
               <button
                 type="button"
                 onClick={() => setIsSettingsOpen(true)}
                 aria-label="Workspace Settings"
                 title="Settings & Backup"
-                className="p-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.1] border border-white/[0.09] hover:border-cyan-400/40 text-zinc-300 hover:text-cyan-300 transition cursor-pointer"
+                className="h-9 w-9 rounded-full bg-white/[0.06] hover:bg-white/[0.14] border border-white/[0.14] text-[#b9becf] hover:text-white flex items-center justify-center shrink-0 transition-colors cursor-pointer"
               >
                 <Settings size={15} />
               </button>
@@ -328,24 +380,24 @@ export default function TopNavbar({ isCompact = false }) {
                 type="button"
                 onClick={() => setIsProfileOpen(true)}
                 title={`${displayName} • Edit Profile`}
-                className="flex items-center gap-2 pl-1 pr-2.5 py-1 rounded-xl bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.09] hover:border-cyan-400/40 transition cursor-pointer shrink-0"
+                className="h-9 flex items-center gap-2 pl-1.5 pr-3 rounded-full bg-white/[0.06] hover:bg-white/[0.14] border border-white/[0.14] shrink-0 transition-colors cursor-pointer"
               >
-                <div className="w-6 h-6 rounded-lg bg-gradient-to-tr from-cyan-400 via-indigo-500 to-fuchsia-500 p-[1.5px] shrink-0">
+                <div className="w-6 h-6 rounded-full bg-white/20 p-[1px] shrink-0">
                   {showAvatar ? (
                     <img
                       src={userAvatar}
                       alt={displayName}
                       onError={() => setAvatarFailed(true)}
-                      className="w-full h-full rounded-[6px] object-cover bg-[#0B0C12]"
+                      className="w-full h-full rounded-full object-cover bg-[#04050c]"
                     />
                   ) : (
-                    <div className="w-full h-full rounded-[6px] bg-[#0B0C12] flex items-center justify-center font-extrabold text-white text-[11px] uppercase">
+                    <div className="w-full h-full rounded-full bg-[#04050c] flex items-center justify-center font-medium text-[#eef0f6] text-[11px] uppercase">
                       {displayName.charAt(0)}
                     </div>
                   )}
                 </div>
                 {!collapsed && (
-                  <span className="hidden xl:inline text-xs font-semibold text-zinc-200 max-w-[84px] truncate">
+                  <span className="hidden xl:inline text-xs font-medium text-[#eef0f6] max-w-[84px] truncate">
                     {displayName}
                   </span>
                 )}
@@ -356,7 +408,7 @@ export default function TopNavbar({ isCompact = false }) {
                 onClick={handleLogout}
                 aria-label="Logout"
                 title="Logout"
-                className="p-2 rounded-xl bg-white/[0.04] hover:bg-rose-500/15 border border-white/[0.09] hover:border-rose-400/40 text-zinc-400 hover:text-rose-300 transition cursor-pointer"
+                className="h-9 w-9 rounded-full bg-white/[0.06] hover:bg-rose-500/15 border border-white/[0.14] hover:border-rose-400/40 text-[#b9becf] hover:text-rose-200 flex items-center justify-center shrink-0 transition-colors cursor-pointer"
               >
                 <LogOut size={15} />
               </button>
@@ -371,25 +423,31 @@ export default function TopNavbar({ isCompact = false }) {
       {isMobileMenuOpen && (
         <div
           onClick={() => setIsMobileMenuOpen(false)}
-          className="md:hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex justify-start animate-fade-in"
+          style={{ fontFamily: '"Onest", sans-serif' }}
+          className="md:hidden fixed inset-0 z-50 bg-[#04050c]/80 backdrop-blur-md flex justify-start animate-fade-in"
         >
           <aside
             onClick={(e) => e.stopPropagation()}
-            className="w-[82%] max-w-[310px] h-full bg-[#090A10]/98 backdrop-blur-2xl border-r border-white/15 p-4 flex flex-col justify-between shadow-[20px_0_60px_rgba(0,0,0,0.95)] relative overflow-hidden"
+            className="w-[82%] max-w-[310px] h-full bg-[#04050c]/96 backdrop-blur-2xl border-r border-white/[0.16] p-4 flex flex-col justify-between shadow-[20px_0_60px_rgba(0,0,0,0.85)] relative overflow-hidden"
           >
-            <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-cyan-400 via-indigo-500 to-fuchsia-500" />
-
             {/* Drawer Header */}
             <div className="space-y-3">
-              <div className="flex items-center justify-between pb-3 border-b border-white/10">
-                <ApexLogo size={28} showText />
+              <div className="flex items-center justify-between pb-3 border-b border-white/[0.12]">
+                <div className="flex items-center gap-2 text-[#eef0f6]">
+                  <div className="w-8 h-8 rounded-full bg-white/[0.08] border border-white/[0.16] flex items-center justify-center">
+                    <FlowLogo size={16} />
+                  </div>
+                  <span className="text-sm font-medium tracking-tight">
+                    ApexFlow
+                  </span>
+                </div>
                 <button
                   type="button"
                   onClick={() => setIsMobileMenuOpen(false)}
                   aria-label="Close navigation menu"
-                  className="p-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-zinc-300 hover:text-white cursor-pointer"
+                  className="h-8 w-8 rounded-full bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.16] text-[#b9becf] hover:text-white flex items-center justify-center cursor-pointer"
                 >
-                  <X size={16} />
+                  <X size={15} />
                 </button>
               </div>
 
@@ -399,26 +457,26 @@ export default function TopNavbar({ isCompact = false }) {
                   setIsMobileMenuOpen(false);
                   setIsProfileOpen(true);
                 }}
-                className="p-3 rounded-2xl bg-white/[0.04] border border-white/10 flex items-center gap-2.5 cursor-pointer hover:border-cyan-400/40 transition"
+                className="p-3 rounded-2xl bg-white/[0.06] border border-white/[0.14] flex items-center gap-2.5 cursor-pointer hover:bg-white/[0.1] transition"
               >
-                <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-cyan-400 via-indigo-500 to-fuchsia-500 p-[1.5px] shrink-0">
+                <div className="w-9 h-9 rounded-full bg-white/15 p-[1px] shrink-0">
                   {showAvatar ? (
                     <img
                       src={userAvatar}
                       alt={displayName}
-                      className="w-full h-full rounded-[10px] object-cover bg-[#0B0C12]"
+                      className="w-full h-full rounded-full object-cover bg-[#04050c]"
                     />
                   ) : (
-                    <div className="w-full h-full rounded-[10px] bg-[#0B0C12] flex items-center justify-center font-extrabold text-white text-xs uppercase">
+                    <div className="w-full h-full rounded-full bg-[#04050c] flex items-center justify-center font-medium text-[#eef0f6] text-xs uppercase">
                       {displayName.charAt(0)}
                     </div>
                   )}
                 </div>
                 <div className="min-w-0">
-                  <div className="text-xs font-bold text-white truncate">
+                  <div className="text-xs font-medium text-[#eef0f6] truncate">
                     {displayName}
                   </div>
-                  <div className="text-[10px] text-zinc-400 truncate">
+                  <div className="text-[11px] text-[#b9becf] truncate">
                     {userBio || "ApexFlow Workspace"}
                   </div>
                 </div>
@@ -445,29 +503,29 @@ export default function TopNavbar({ isCompact = false }) {
                     onClick={() => handleSelectTab(item.id)}
                     className={`w-full px-3 py-2.5 rounded-2xl border flex items-center justify-between gap-2.5 text-left transition cursor-pointer ${
                       isActive
-                        ? item.isAI
-                          ? "bg-gradient-to-r from-cyan-500/25 via-indigo-500/25 to-fuchsia-500/25 border-cyan-400/50 text-white shadow-[0_0_20px_rgba(34,211,238,0.18)]"
-                          : "bg-white/[0.1] border-cyan-400/40 text-cyan-200"
-                        : "bg-transparent border-transparent hover:bg-white/[0.05] text-zinc-300"
+                        ? "bg-white text-[#2f2f33] border-white shadow-sm"
+                        : "bg-transparent border-transparent hover:bg-white/[0.08] text-[#eef0f6]"
                     }`}
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <div
-                        className={`p-2 rounded-xl border shrink-0 ${
+                        className={`h-8 w-8 rounded-full border flex items-center justify-center shrink-0 ${
                           isActive
-                            ? "bg-cyan-500/20 border-cyan-400/40 text-cyan-300"
-                            : item.isAI
-                            ? "bg-fuchsia-500/15 border-fuchsia-400/30 text-fuchsia-300"
-                            : "bg-white/[0.04] border-white/10 text-zinc-400"
+                            ? "bg-[#04050c]/10 border-[#04050c]/15 text-[#2f2f33]"
+                            : "bg-white/[0.06] border-white/[0.12] text-[#b9becf]"
                         }`}
                       >
-                        <Icon size={16} />
+                        <Icon size={15} />
                       </div>
                       <div className="min-w-0">
-                        <div className="text-xs font-bold truncate">
+                        <div className="text-xs font-medium truncate">
                           {item.label}
                         </div>
-                        <div className="text-[10px] text-zinc-500 truncate">
+                        <div
+                          className={`text-[10px] truncate ${
+                            isActive ? "text-[#2f2f33]/75" : "text-[#b9becf]"
+                          }`}
+                        >
                           {item.desc}
                         </div>
                       </div>
@@ -476,10 +534,12 @@ export default function TopNavbar({ isCompact = false }) {
                     <div className="flex items-center gap-1.5 shrink-0">
                       {badgeText !== null && (
                         <span
-                          className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold ${
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-medium tabular-nums ${
                             item.id === "Pomodoro Timer"
                               ? "bg-rose-500/25 text-rose-200 border border-rose-400/40 animate-pulse"
-                              : "bg-cyan-500/20 text-cyan-200 border border-cyan-400/35"
+                              : isActive
+                              ? "bg-[#04050c]/15 text-[#2f2f33]"
+                              : "bg-white/[0.12] text-[#eef0f6]"
                           }`}
                         >
                           {badgeText}
@@ -487,7 +547,9 @@ export default function TopNavbar({ isCompact = false }) {
                       )}
                       <ChevronRight
                         size={14}
-                        className={isActive ? "text-cyan-300" : "text-zinc-600"}
+                        className={
+                          isActive ? "text-[#2f2f33]" : "text-[#b9becf]/60"
+                        }
                       />
                     </div>
                   </button>
@@ -496,23 +558,23 @@ export default function TopNavbar({ isCompact = false }) {
             </div>
 
             {/* Drawer Footer: Settings & Logout */}
-            <div className="pt-3 border-t border-white/10 space-y-2">
+            <div className="pt-3 border-t border-white/[0.12] space-y-2">
               <button
                 type="button"
                 onClick={() => {
                   setIsMobileMenuOpen(false);
                   setIsSettingsOpen(true);
                 }}
-                className="w-full py-2.5 px-3.5 rounded-2xl bg-white/[0.05] hover:bg-cyan-500/15 border border-white/12 hover:border-cyan-400/40 text-xs font-bold text-zinc-200 hover:text-cyan-200 flex items-center justify-center gap-2 transition cursor-pointer"
+                className="h-10 w-full px-4 rounded-full bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.16] text-xs font-medium text-[#eef0f6] flex items-center justify-center gap-2 transition cursor-pointer"
               >
-                <Settings size={15} className="text-cyan-400" />
-                <span>Settings, API Key &amp; Backup</span>
+                <Settings size={15} className="text-cyan-300" />
+                <span>Settings &amp; Backup</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleLogout}
-                className="w-full py-2.5 px-3.5 rounded-2xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-400/25 hover:border-rose-400/45 text-xs font-bold text-rose-200 flex items-center justify-center gap-2 transition cursor-pointer"
+                className="h-10 w-full px-4 rounded-full bg-rose-500/12 hover:bg-rose-500/22 border border-rose-400/30 text-xs font-medium text-rose-200 flex items-center justify-center gap-2 transition cursor-pointer"
               >
                 <LogOut size={15} />
                 <span>Logout</span>

@@ -47,8 +47,7 @@ export const fallbackQuotes = [
   },
   {
     id: "q-7",
-    quote:
-      "First, solve the problem. Then, write the code.",
+    quote: "First, solve the problem. Then, write the code.",
     author: "John Johnson",
     category: "Engineering",
     tag: "Problem Solving",
@@ -71,24 +70,21 @@ export const fallbackQuotes = [
   },
   {
     id: "q-10",
-    quote:
-      "Starve your distractions and feed your focus.",
+    quote: "Starve your distractions and feed your focus.",
     author: "Daniel Goleman",
     category: "Focus",
     tag: "Attention",
   },
   {
     id: "q-11",
-    quote:
-      "Make it work, make it right, make it fast.",
+    quote: "Make it work, make it right, make it fast.",
     author: "Kent Beck",
     category: "Engineering",
     tag: "Craft",
   },
   {
     id: "q-12",
-    quote:
-      "Action is the foundational key to all success.",
+    quote: "Action is the foundational key to all success.",
     author: "Pablo Picasso",
     category: "Action",
     tag: "Execution",
@@ -108,6 +104,7 @@ export const fallbackWeatherData = {
   isDay: 1,
   city: "Bhopal",
   country: "India",
+  source: "fallback",
   forecast: [
     { day: "Today", high: 27, low: 15, condition: "Partly Cloudy", code: 2 },
     { day: "Mon", high: 28, low: 16, condition: "Clear Sky", code: 0 },
@@ -116,3 +113,7 @@ export const fallbackWeatherData = {
     { day: "Thu", high: 25, low: 14, condition: "Clear Sky", code: 0 },
   ],
 };
+
+export function getFallbackQuoteById(id) {
+  return fallbackQuotes.find((q) => q.id === id) || fallbackQuotes[0];
+}

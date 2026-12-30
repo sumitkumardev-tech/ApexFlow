@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&family=Onest:wght@400;500&display=swap');
 
 @import "tailwindcss/base";
 @import "tailwindcss/components";
@@ -13,18 +13,18 @@
 html,
 body,
 #root {
-  height: 100%;
+  min-height: 100%;
   margin: 0;
   padding: 0;
-  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-  background-color: #07070A;
-  color: #ffffff;
+  font-family: 'Onest', -apple-system, BlinkMacSystemFont, sans-serif;
+  background-color: #04050c;
+  color: #eef0f6;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
 body {
-  overflow: hidden;
+  overflow-x: hidden;
   user-select: none;
 }
 
@@ -42,55 +42,100 @@ code,
 }
 
 /* =========================================
-   Cyber-Glassmorphic Surface Utilities
+   ApexFlow Glassmorphic Surface Utilities
    ========================================= */
 .glass-ui {
-  background: rgba(11, 12, 18, 0.78);
+  background: rgba(255, 255, 255, 0.06);
   backdrop-filter: blur(22px);
   -webkit-backdrop-filter: blur(22px);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 14px 36px -8px rgba(0, 0, 0, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 18px 48px -10px rgba(0, 0, 0, 0.65);
 }
 
 .glass-panel {
-  background: rgba(11, 12, 18, 0.9);
+  background: rgba(4, 5, 12, 0.88);
   backdrop-filter: blur(28px);
   -webkit-backdrop-filter: blur(28px);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   box-shadow: 0 24px 64px -12px rgba(0, 0, 0, 0.85);
 }
 
 .glass-card {
-  background: rgba(11, 12, 18, 0.72);
+  background: rgba(255, 255, 255, 0.05);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.14);
 }
 
 .glass-ui-light {
   background: rgba(255, 255, 255, 0.84);
   backdrop-filter: blur(22px);
   -webkit-backdrop-filter: blur(22px);
-  border: 1px solid rgba(15, 23, 42, 0.08);
+  border: 1px solid rgba(15, 23, 42, 0.12);
   box-shadow: 0 12px 30px -6px rgba(15, 23, 42, 0.1);
 }
 
 .glass-pill {
-  background: rgba(11, 12, 18, 0.72);
+  background: rgba(255, 255, 255, 0.08);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  border: 1px solid rgba(255, 255, 255, 0.11);
+  border: 1px solid rgba(255, 255, 255, 0.16);
 }
 
 .glass-input {
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(4, 5, 12, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   transition: border-color 0.2s ease, background-color 0.2s ease;
 }
 
 .glass-input:focus {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(34, 211, 238, 0.65);
+  background: rgba(4, 5, 12, 0.82);
+  border-color: rgba(255, 255, 255, 0.38);
+}
+
+/* =========================================
+   Light Glass Theme Overrides
+   ========================================= */
+html[data-theme="light"],
+html[data-theme="light"] body {
+  background-color: #f3f5fa;
+  color: #1a1c23;
+}
+
+html[data-theme="light"] [class*="bg-[#04050c]"],
+html[data-theme="light"] [class*="bg-[#0B0C12]"],
+html[data-theme="light"] [class*="bg-[#06070B]"],
+html[data-theme="light"] [class*="bg-[#07070A]"] {
+  background-color: rgba(255, 255, 255, 0.82) !important;
+  color: #1a1c23 !important;
+}
+
+html[data-theme="light"] [class*="bg-white/[0.0"] {
+  background-color: rgba(15, 23, 42, 0.05) !important;
+}
+
+html[data-theme="light"] [class*="border-white/"] {
+  border-color: rgba(15, 23, 42, 0.14) !important;
+}
+
+html[data-theme="light"] [class*="text-[#eef0f6]"],
+html[data-theme="light"] [class*="text-white"] {
+  color: #1a1c23 !important;
+}
+
+html[data-theme="light"] [class*="text-[#b9becf]"],
+html[data-theme="light"] [class*="text-zinc-400"],
+html[data-theme="light"] [class*="text-zinc-300"] {
+  color: #4b5563 !important;
+}
+
+html[data-theme="light"] button.bg-white {
+  background-color: #1a1c23 !important;
+  color: #ffffff !important;
+}
+
+html[data-theme="light"] button.bg-white * {
+  color: #ffffff !important;
 }
 
 /* =========================================
@@ -111,7 +156,6 @@ code,
   animation: apexFadeIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-/* Hide scrollbars cleanly where horizontal chips scroll */
 .scrollbar-none {
   -ms-overflow-style: none;
   scrollbar-width: none;
@@ -121,7 +165,6 @@ code,
   display: none;
 }
 
-/* Subtle cyber scrollbar for chat & lists */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -132,12 +175,12 @@ code,
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.16);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(34, 211, 238, 0.45);
+  background: rgba(255, 255, 255, 0.34);
 }
 
 /* =========================================

@@ -160,7 +160,7 @@ export default function AuthGate({
       setResendTimer(30);
       setInfoMsg(data.message || "6-digit OTP sent to your email.");
     } catch (err) {
-      setError(err.message || "Unable to reach backend server.");
+      setError(err.message || "Unable to reach.");
     } finally {
       setLoading(false);
     }

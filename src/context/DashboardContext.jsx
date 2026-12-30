@@ -73,10 +73,18 @@ function readStorage(key, fallback) {
   }
 }
 
+function writeStorage(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Ignore storage quota or private-mode errors
+  }
+}
+
 export function DashboardProvider({ children }) {
   const [activeTab, setActiveTab] = useState("Home");
 
-  // User Profile & Preferences
+  // User Profile & Preferences (Onest + #04050c glass theme defaults)
   const [userName, setUserName] = useState(() =>
     readStorage("dash_userName", "Sumit")
   );
@@ -106,8 +114,12 @@ export function DashboardProvider({ children }) {
 
   // Clean up any legacy client-side API key from browser storage
   useEffect(() => {
-    localStorage.removeItem("dash_geminiApiKey");
-    localStorage.removeItem("dash_groqApiKey");
+    try {
+      localStorage.removeItem("dash_geminiApiKey");
+      localStorage.removeItem("dash_groqApiKey");
+    } catch {
+      // Ignore
+    }
   }, []);
 
   // Core Productivity Entities
@@ -123,6 +135,9 @@ export function DashboardProvider({ children }) {
   const [plannerBlocks, setPlannerBlocks] = useState(() =>
     readStorage("dash_plannerBlocks", [])
   );
+  const [notes, setNotes] = useState(() =>
+    readStorage("dash_scratchpad_notes", [])
+  );
 
   // Global Pomodoro Timer State
   const [pomoSeconds, setPomoSeconds] = useState(25 * 60);
@@ -137,57 +152,19 @@ export function DashboardProvider({ children }) {
   }, [soundEnabled]);
 
   // Persist to localStorage
-  useEffect(() => {
-    localStorage.setItem("dash_userName", JSON.stringify(userName));
-  }, [userName]);
-
-  useEffect(() => {
-    localStorage.setItem("dash_userBio", JSON.stringify(userBio));
-  }, [userBio]);
-
-  useEffect(() => {
-    localStorage.setItem("dash_userAvatar", JSON.stringify(userAvatar));
-  }, [userAvatar]);
-
-  useEffect(() => {
-    localStorage.setItem("dash_userGender", JSON.stringify(userGender));
-  }, [userGender]);
-
-  useEffect(() => {
-    localStorage.setItem("dash_hasWelcomed", JSON.stringify(hasWelcomed));
-  }, [hasWelcomed]);
-
-  useEffect(() => {
-    localStorage.setItem("dash_isDarkMode", JSON.stringify(isDarkMode));
-  }, [isDarkMode]);
-
-  useEffect(() => {
-    localStorage.setItem("dash_bgImage", JSON.stringify(bgImage));
-  }, [bgImage]);
-
-  useEffect(() => {
-    localStorage.setItem("dash_soundEnabled", JSON.stringify(soundEnabled));
-  }, [soundEnabled]);
-
-  useEffect(() => {
-    localStorage.setItem("dash_todos", JSON.stringify(todos));
-  }, [todos]);
-
-  useEffect(() => {
-    localStorage.setItem("dash_goals", JSON.stringify(goals));
-  }, [goals]);
-
-  useEffect(() => {
-    localStorage.setItem("dash_habits", JSON.stringify(habits));
-  }, [habits]);
-
-  useEffect(() => {
-    localStorage.setItem("dash_plannerBlocks", JSON.stringify(plannerBlocks));
-  }, [plannerBlocks]);
-
-  useEffect(() => {
-    localStorage.setItem("dash_pomoSessions", JSON.stringify(pomoSessions));
-  }, [pomoSessions]);
+  useEffect(() => writeStorage("dash_userName", userName), [userName]);
+  useEffect(() => writeStorage("dash_userBio", userBio), [userBio]);
+  useEffect(() => writeStorage("dash_userAvatar", userAvatar), [userAvatar]);
+  useEffect(() => writeStorage("dash_userGender", userGender), [userGender]);
+  useEffect(() => writeStorage("dash_hasWelcomed", hasWelcomed), [hasWelcomed]);
+  useEffect(() => writeStorage("dash_isDarkMode", isDarkMode), [isDarkMode]);
+  useEffect(() => writeStorage("dash_bgImage", bgImage), [bgImage]);
+  useEffect(() => writeStorage("dash_soundEnabled", soundEnabled), [soundEnabled]);
+  useEffect(() => writeStorage("dash_todos", todos), [todos]);
+  useEffect(() => writeStorage("dash_goals", goals), [goals]);
+  useEffect(() => writeStorage("dash_habits", habits), [habits]);
+  useEffect(() => writeStorage("dash_plannerBlocks", plannerBlocks), [plannerBlocks]);
+  useEffect(() => writeStorage("dash_pomoSessions", pomoSessions), [pomoSessions]);
 
   // Global Pomodoro Countdown Interval
   useEffect(() => {
@@ -226,6 +203,8 @@ export function DashboardProvider({ children }) {
     return habits.reduce((max, h) => (h.streak > max ? h.streak : max), 0);
   }, [habits]);
 
+  const setStreak = useMemo(() => () => {}, []);
+
   // Cloud Sync: Auto-load & debounced auto-save to MongoDB (/api/workspace)
   useWorkspaceCloudSync({
     todos,
@@ -233,6 +212,7 @@ export function DashboardProvider({ children }) {
     habits,
     setHabits,
     streak,
+    setStreak,
     goals,
     setGoals,
     plannerBlocks,
@@ -248,44 +228,155 @@ export function DashboardProvider({ children }) {
     );
   }, [completedTodos, completedGoals, pomoSessions, streak]);
 
-  const value = {
-    activeTab,
-    setActiveTab,
-    userName,
-    setUserName,
-    userBio,
-    setUserBio,
-    userAvatar,
-    setUserAvatar,
-    userGender,
-    setUserGender,
-    hasWelcomed,
-    setHasWelcomed,
-    isDarkMode,
-    setIsDarkMode,
-    bgImage,
-    setBgImage,
-    soundEnabled,
-    setSoundEnabled,
-    todos,
-    setTodos,
-    goals,
-    setGoals,
-    habits,
-    setHabits,
-    plannerBlocks,
-    setPlannerBlocks,
-    pomoSeconds,
-    setPomoSeconds,
-    isPomoRunning,
-    setIsPomoRunning,
-    pomoSessions,
-    setPomoSessions,
-    completedTodos,
-    completedGoals,
-    streak,
-    totalPoints,
+  const exportBackupData = () => {
+    const payload = {
+      app: "ApexFlow",
+      exportedAt: new Date().toISOString(),
+      profile: { userName, userBio, userGender },
+      preferences: { isDarkMode, soundEnabled, bgImage },
+      workspace: { todos, goals, habits, plannerBlocks, notes, pomoSessions },
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `apexflow-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
   };
+
+  const importBackupData = async (file) => {
+    const text = await file.text();
+    const parsed = JSON.parse(text);
+    const ws = parsed?.workspace || parsed;
+
+    if (!ws || typeof ws !== "object") {
+      throw new Error("Backup JSON does not contain workspace data.");
+    }
+
+    if (Array.isArray(ws.todos)) setTodos(ws.todos);
+    if (Array.isArray(ws.goals)) setGoals(ws.goals);
+    if (Array.isArray(ws.habits)) setHabits(ws.habits);
+    if (Array.isArray(ws.plannerBlocks)) setPlannerBlocks(ws.plannerBlocks);
+    if (Array.isArray(ws.notes)) {
+      setNotes(ws.notes);
+      writeStorage("dash_scratchpad_notes", ws.notes);
+    }
+    if (typeof ws.pomoSessions === "number") setPomoSessions(ws.pomoSessions);
+
+    if (parsed?.profile?.userName) setUserName(parsed.profile.userName);
+    if (typeof parsed?.profile?.userBio === "string") setUserBio(parsed.profile.userBio);
+    if (typeof parsed?.preferences?.isDarkMode === "boolean") {
+      setIsDarkMode(parsed.preferences.isDarkMode);
+    }
+    if (typeof parsed?.preferences?.soundEnabled === "boolean") {
+      setSoundEnabled(parsed.preferences.soundEnabled);
+    }
+
+    return { message: "Workspace backup restored successfully!" };
+  };
+
+  const resetAllData = () => {
+    setTodos(DEFAULT_TODOS);
+    setGoals(DEFAULT_GOALS);
+    setHabits(DEFAULT_HABITS);
+    setPlannerBlocks([]);
+    setNotes([]);
+    setPomoSessions(0);
+    setPomoSeconds(25 * 60);
+    setIsPomoRunning(false);
+    setBgImage(DEFAULT_WALLPAPER);
+
+    [
+      "dash_todos",
+      "dash_goals",
+      "dash_habits",
+      "dash_plannerBlocks",
+      "dash_scratchpad_notes",
+      "dash_scratchpad",
+      "dash_pomoSessions",
+      "dash_bgImage",
+    ].forEach((k) => {
+      try {
+        localStorage.removeItem(k);
+      } catch {
+        // Ignore
+      }
+    });
+  };
+
+  const value = useMemo(
+    () => ({
+      activeTab,
+      setActiveTab,
+      userName,
+      setUserName,
+      userBio,
+      setUserBio,
+      userAvatar,
+      setUserAvatar,
+      userGender,
+      setUserGender,
+      hasWelcomed,
+      setHasWelcomed,
+      isDarkMode,
+      setIsDarkMode,
+      bgImage,
+      setBgImage,
+      soundEnabled,
+      setSoundEnabled,
+      todos,
+      setTodos,
+      goals,
+      setGoals,
+      habits,
+      setHabits,
+      plannerBlocks,
+      setPlannerBlocks,
+      notes,
+      setNotes,
+      pomoSeconds,
+      setPomoSeconds,
+      isPomoRunning,
+      setIsPomoRunning,
+      pomoSessions,
+      setPomoSessions,
+      completedTodos,
+      completedGoals,
+      streak,
+      totalPoints,
+      exportBackupData,
+      importBackupData,
+      resetAllData,
+    }),
+    [
+      activeTab,
+      userName,
+      userBio,
+      userAvatar,
+      userGender,
+      hasWelcomed,
+      isDarkMode,
+      bgImage,
+      soundEnabled,
+      todos,
+      goals,
+      habits,
+      plannerBlocks,
+      notes,
+      pomoSeconds,
+      isPomoRunning,
+      pomoSessions,
+      completedTodos,
+      completedGoals,
+      streak,
+      totalPoints,
+    ]
+  );
 
   return (
     <DashboardContext.Provider value={value}>

@@ -42,15 +42,13 @@ function WaveCanvas() {
     const ctx = canvas.getContext("2d");
 
     let animId;
-    let width = 0;
-    let height = 0;
+    let width = window.innerWidth;
+    let height = window.innerHeight;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
     const resize = () => {
-      const parent = canvas.parentElement;
-      if (!parent) return;
-      width = parent.clientWidth;
-      height = parent.clientHeight;
+      width = window.innerWidth;
+      height = window.innerHeight;
       canvas.width = Math.max(1, Math.floor(width * dpr));
       canvas.height = Math.max(1, Math.floor(height * dpr));
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -61,43 +59,43 @@ function WaveCanvas() {
 
     const waves = [
       {
-        amp: 34,
-        freq: 0.0065,
-        speed: 0.016,
+        amp: 68,
+        freq: 0.0045,
+        speed: 0.015,
         phase: 0,
-        yOffset: 0.56,
-        stroke: "rgba(34, 211, 238, 0.52)",
-        fill: "rgba(34, 211, 238, 0.06)",
-        lineWidth: 1.8,
+        yOffset: 0.24,
+        stroke: "rgba(34, 211, 238, 0.44)",
+        fill: "rgba(34, 211, 238, 0.05)",
+        lineWidth: 1.6,
       },
       {
-        amp: 48,
-        freq: 0.0048,
+        amp: 82,
+        freq: 0.0036,
         speed: -0.011,
-        phase: 1.8,
-        yOffset: 0.62,
-        stroke: "rgba(99, 102, 241, 0.45)",
+        phase: 1.6,
+        yOffset: 0.46,
+        stroke: "rgba(99, 102, 241, 0.42)",
         fill: "rgba(99, 102, 241, 0.05)",
         lineWidth: 1.5,
       },
       {
-        amp: 26,
-        freq: 0.0085,
-        speed: 0.022,
-        phase: 3.4,
-        yOffset: 0.5,
+        amp: 74,
+        freq: 0.0054,
+        speed: 0.019,
+        phase: 3.2,
+        yOffset: 0.68,
         stroke: "rgba(217, 70, 239, 0.36)",
-        fill: "rgba(217, 70, 239, 0.03)",
-        lineWidth: 1.2,
+        fill: "rgba(217, 70, 239, 0.04)",
+        lineWidth: 1.3,
       },
       {
-        amp: 58,
-        freq: 0.0036,
+        amp: 92,
+        freq: 0.0029,
         speed: 0.008,
-        phase: 5.1,
-        yOffset: 0.72,
+        phase: 4.9,
+        yOffset: 0.86,
         stroke: "rgba(238, 240, 246, 0.22)",
-        fill: "rgba(4, 5, 12, 0.35)",
+        fill: "rgba(4, 5, 12, 0.32)",
         lineWidth: 1.1,
       },
     ];
@@ -115,7 +113,7 @@ function WaveCanvas() {
         ctx.beginPath();
         ctx.moveTo(0, height);
 
-        for (let x = 0; x <= width + 12; x += 12) {
+        for (let x = 0; x <= width + 14; x += 14) {
           const y =
             baseY +
             Math.sin(x * w.freq + tick * w.speed + w.phase) * w.amp +
@@ -129,7 +127,7 @@ function WaveCanvas() {
         ctx.fill();
 
         ctx.beginPath();
-        for (let x = 0; x <= width + 12; x += 12) {
+        for (let x = 0; x <= width + 14; x += 14) {
           const y =
             baseY +
             Math.sin(x * w.freq + tick * w.speed + w.phase) * w.amp +
@@ -157,7 +155,7 @@ function WaveCanvas() {
     <canvas
       ref={canvasRef}
       aria-hidden="true"
-      className="pointer-events-none absolute inset-0 w-full h-full z-0"
+      className="pointer-events-none fixed inset-0 w-screen h-screen z-0"
     />
   );
 }
@@ -199,10 +197,10 @@ export default function HomeView() {
 
   return (
     <div
-      className="h-full w-full flex flex-col items-center justify-center relative overflow-hidden select-none px-4 text-[#eef0f6]"
+      className="min-h-full w-full flex flex-col items-center justify-center relative overflow-hidden select-none px-4 text-[#eef0f6]"
       style={{ fontFamily: '"Onest", sans-serif' }}
     >
-      {/* Automatic Flowing Wave Background (No cursor interaction) */}
+      {/* Full-Screen Automatic Flowing Wave Background (No cursor interaction) */}
       <WaveCanvas />
 
       {/* Radial Scrim matching LandingPage */}
@@ -219,7 +217,7 @@ export default function HomeView() {
       <div className="relative z-10 flex flex-col items-center text-center max-w-xl mx-auto space-y-7">
         {/* Greeting Header */}
         <div className="space-y-2">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.08] border border-white/[0.16] text-xs font-medium text-[#b9becf] backdrop-blur-md">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 text-xs font-medium text-white">
             <FlowLogo size={15} />
             <span>ApexFlow Workspace</span>
           </div>

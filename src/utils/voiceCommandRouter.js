@@ -72,6 +72,17 @@ const SECTION_ALIASES = [
   },
 ];
 
+function escapeRegex(str) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function getLocalDateKey(date = new Date()) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
 function getWeatherDescription(code) {
   const map = {
     0: "Clear sky",
@@ -97,7 +108,6 @@ function readWeatherCacheStore() {
     const raw = localStorage.getItem(WEATHER_CACHE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      // Support both legacy single object and new { cities: {}, last: {} } map
       if (parsed && parsed.cities) return parsed;
       if (parsed && parsed.temp !== undefined) {
         const key = (parsed.city || "default").toLowerCase();
@@ -125,11 +135,13 @@ function writeWeatherCacheStore(cityKey, payload) {
 function extractCityFromWeatherQuery(rawText) {
   const clean = rawText
     .replace(/[?!.,]+$/g, "")
-    .replace(/\b(please|tell me|what is|what's|whats|how is|hows|check|show|give me|aaj|abhi|ka|ki|ke|mein|me|batao|bata|bataye|hai|kya|today|current|now|the)\b/gi, " ")
+    .replace(
+      /\b(please|tell me|what is|what's|whats|how is|hows|check|show|give me|aaj|abhi|ka|ki|ke|mein|me|batao|bata|bataye|hai|kya|today|current|now|the)\b/gi,
+      " "
+    )
     .replace(/\s+/g, " ")
     .trim();
 
-  // Pattern A: "weather in Mumbai" / "weather of New Delhi" / "temperature at London"
   const inMatch = rawText.match(
     /\b(?:weather|mausam|temperature|temp|forecast)\s+(?:in|of|at|for)\s+([a-zA-Z\s]{2,32}?)(?:\s+(?:today|now|right now|please|ka|ki|mein|hai|kya))?[?!.,]*$/i
   );
@@ -137,7 +149,6 @@ function extractCityFromWeatherQuery(rawText) {
     return inMatch[1].trim();
   }
 
-  // Pattern B: "Mumbai ka weather" / "Delhi weather" / "Ranchi mausam"
   const prefixMatch = rawText.match(
     /^(?:what is|what's|tell me|check|aaj)?\s*([a-zA-Z\s]{2,32}?)\s+(?:ka|ki|ke|mein|me)?\s*(?:weather|mausam|temperature|temp|forecast)\b/i
   );
@@ -148,9 +159,11 @@ function extractCityFromWeatherQuery(rawText) {
     if (candidate.length >= 2) return candidate;
   }
 
-  // Fallback residual check after stripping filler & weather words
   const residual = clean
-    .replace(/\b(weather|mausam|temperature|temp|forecast|barish|garmi|sardi|in|of|at|for)\b/gi, "")
+    .replace(
+      /\b(weather|mausam|temperature|temp|forecast|barish|garmi|sardi|in|of|at|for)\b/gi,
+      ""
+    )
     .replace(/\s+/g, " ")
     .trim();
 
@@ -165,7 +178,6 @@ async function fetchWeatherForCityOrCurrent(cityQuery) {
   const store = readWeatherCacheStore();
   const normalizedCityKey = cityQuery ? cityQuery.toLowerCase() : null;
 
-  // Offline handling (per-city cache or last known weather)
   if (typeof navigator !== "undefined" && !navigator.onLine) {
     if (normalizedCityKey && store.cities[normalizedCityKey]) {
       const c = store.cities[normalizedCityKey];
@@ -186,7 +198,6 @@ async function fetchWeatherForCityOrCurrent(cityQuery) {
     let displayCity = "Bhopal";
 
     if (cityQuery) {
-      // Geocode the requested city via Open-Meteo Geocoding API (free, no key)
       const geoRes = await fetch(
         `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(
           cityQuery
@@ -342,6 +353,8 @@ function extractTaskTitle(text) {
 }
 
 export async function executeLocalCommand(rawText, dashboardCtx) {
+  if (!rawText || !dashboardCtx) return { handled: false };
+
   const text = rawText.trim();
   const lower = text.toLowerCase();
 
@@ -374,7 +387,7 @@ export async function executeLocalCommand(rawText, dashboardCtx) {
     return { handled: true, reply };
   }
 
-  // 2. MINDSET / MOTIVATION QUOTE (Read, Shuffle, or Inspire — 100% Offline)
+  // 2. MINDSET / MOTIVATION QUOTE
   if (
     /\b(mindset|motivation|motivational|quote|quotes|inspire|inspiration|suvichar)\b/i.test(
       lower
@@ -391,7 +404,7 @@ export async function executeLocalCommand(rawText, dashboardCtx) {
     };
   }
 
-  // 3. DATE & TIME (Offline)
+  // 3. DATE & TIME
   if (
     /\b(time|samay|kitne baje|date|tarikh|aaj kaun sa din|today's date)\b/i.test(
       lower
@@ -415,7 +428,7 @@ export async function executeLocalCommand(rawText, dashboardCtx) {
     };
   }
 
-  // 4. ADD TASK / TODO (Exact TodoView.jsx schema)
+  // 4. ADD TASK / TODO
   const extractedTitle = extractTaskTitle(text);
   if (extractedTitle && typeof setTodos === "function") {
     const cleanTitle = extractedTitle.replace(/[.!?]+$/, "").trim();
@@ -435,7 +448,7 @@ export async function executeLocalCommand(rawText, dashboardCtx) {
     };
   }
 
-  // 5. COMPLETE / CHECK OFF TASK (Offline)
+  // 5. COMPLETE / CHECK OFF TASK
   const completeTaskMatch = text.match(
     /^(?:complete|finish|done|check off|mark)\s+(?:the\s+)?(?:task|todo)?\s*(.+?)(?:\s+as\s+done|\s+completed)?$/i
   );
@@ -446,7 +459,7 @@ export async function executeLocalCommand(rawText, dashboardCtx) {
     !/pomodoro|timer|goal|habit/i.test(lower)
   ) {
     const query = completeTaskMatch[1].trim().toLowerCase();
-    const target = todos.find(
+    const target = (Array.isArray(todos) ? todos : []).find(
       (t) => !t.completed && (t.text || "").toLowerCase().includes(query)
     );
     if (target) {
@@ -462,13 +475,13 @@ export async function executeLocalCommand(rawText, dashboardCtx) {
     }
   }
 
-  // 6. LIST PENDING TASKS (Offline)
+  // 6. LIST PENDING TASKS
   if (
     /\b(my tasks|pending tasks|what are my tasks|show tasks|list tasks|my todos|pending todos|kya task hai|kitne task)\b/i.test(
       lower
     )
   ) {
-    const pending = todos.filter((t) => !t.completed);
+    const pending = (Array.isArray(todos) ? todos : []).filter((t) => !t.completed);
     if (pending.length === 0) {
       return {
         handled: true,
@@ -487,7 +500,7 @@ export async function executeLocalCommand(rawText, dashboardCtx) {
     };
   }
 
-  // 7. ADD DAILY GOAL (Offline)
+  // 7. ADD DAILY GOAL
   const addGoalMatch = text.match(
     /^(?:please\s+)?(?:add|create|new|set)\s+(?:a\s+)?(?:new\s+)?(?:daily\s+)?(?:goal|target)\s*(?:to|for|called|:)?\s*(.+)$/i
   );
@@ -503,12 +516,12 @@ export async function executeLocalCommand(rawText, dashboardCtx) {
     };
   }
 
-  // 8. LIST GOALS (Offline)
+  // 8. LIST GOALS
   if (
     /\b(my goals|daily goals|active goals|what are my goals)\b/i.test(lower) &&
     !/\b(open|go to|switch|kholo)\b/i.test(lower)
   ) {
-    const active = goals.filter((g) => !g.completed);
+    const active = (Array.isArray(goals) ? goals : []).filter((g) => !g.completed);
     if (active.length === 0) {
       return { handled: true, reply: "All your daily goals are completed!" };
     }
@@ -521,7 +534,7 @@ export async function executeLocalCommand(rawText, dashboardCtx) {
     };
   }
 
-  // 9. ADD HABIT (Offline)
+  // 9. ADD HABIT
   const addHabitMatch = text.match(
     /^(?:please\s+)?(?:add|create|new|track)\s+(?:a\s+)?(?:new\s+)?habit\s*(?:to|for|called|:)?\s*(.+)$/i
   );
@@ -543,14 +556,16 @@ export async function executeLocalCommand(rawText, dashboardCtx) {
     };
   }
 
-  // 10. COMPLETE / LOG HABIT TODAY (Offline)
+  // 10. COMPLETE / LOG HABIT TODAY (local timezone date key)
   const checkHabitMatch = text.match(
     /^(?:complete|check|log|done)\s+(?:my\s+)?habit\s+(.+)$/i
   );
   if (checkHabitMatch && checkHabitMatch[1]?.trim() && typeof setHabits === "function") {
-    const q = checkHabitMatch[1].trim().toLowerCase();
-    const todayKey = new Date().toISOString().slice(0, 10);
-    const target = habits.find((h) => h.name.toLowerCase().includes(q));
+    const q = checkHabitMatch[1].trim().toLowerCase().replace(/[.!?]+$/, "");
+    const todayKey = getLocalDateKey();
+    const target = (Array.isArray(habits) ? habits : []).find((h) =>
+      (h.name || "").toLowerCase().includes(q)
+    );
     if (target) {
       setHabits((prev) =>
         (Array.isArray(prev) ? prev : []).map((h) =>
@@ -570,16 +585,18 @@ export async function executeLocalCommand(rawText, dashboardCtx) {
     }
   }
 
-  // 11. STREAK & POINTS SUMMARY (Offline)
+  // 11. STREAK & POINTS SUMMARY
   if (/\b(streak|my points|score|progress summary|status)\b/i.test(lower)) {
-    const pendingCount = todos.filter((t) => !t.completed).length;
+    const pendingCount = (Array.isArray(todos) ? todos : []).filter(
+      (t) => !t.completed
+    ).length;
     return {
       handled: true,
       reply: `You have ${totalPoints} points, a ${streak}-day habit streak, ${pomoSessions} Pomodoro sessions completed, and ${pendingCount} pending tasks.`,
     };
   }
 
-  // 12. GLOBAL POMODORO TIMER CONTROL (Offline)
+  // 12. GLOBAL POMODORO TIMER CONTROL
   if (
     /\b(start|resume|pause|stop|reset)\s+(?:the\s+)?(pomodoro|timer|focus)\b/i.test(
       lower
@@ -625,7 +642,7 @@ export async function executeLocalCommand(rawText, dashboardCtx) {
     };
   }
 
-  // 13. DARK / LIGHT THEME TOGGLE (Offline)
+  // 13. DARK / LIGHT THEME TOGGLE
   if (/\b(dark mode|light mode|switch theme|toggle theme)\b/i.test(lower)) {
     if (typeof setIsDarkMode === "function") {
       const nextDark = lower.includes("dark")
@@ -641,7 +658,7 @@ export async function executeLocalCommand(rawText, dashboardCtx) {
     }
   }
 
-  // 14. ALL APP SECTIONS NAVIGATION (Exact VIEW_MAP keys + Mindset alias)
+  // 14. ALL APP SECTIONS NAVIGATION
   const isNavIntent =
     /\b(open|go to|switch to|show|navigate|kholo|dikhao|chalo)\b/i.test(
       lower
@@ -650,7 +667,9 @@ export async function executeLocalCommand(rawText, dashboardCtx) {
   if (isNavIntent && typeof setActiveTab === "function") {
     for (const section of SECTION_ALIASES) {
       if (
-        section.keywords.some((kw) => new RegExp(`\\b${kw}\\b`, "i").test(lower))
+        section.keywords.some((kw) =>
+          new RegExp(`(?:^|\\b)${escapeRegex(kw)}(?:\\b|$)`, "i").test(lower)
+        )
       ) {
         setActiveTab(section.tab);
         return {
@@ -664,6 +683,5 @@ export async function executeLocalCommand(rawText, dashboardCtx) {
     }
   }
 
-  // Forward all other questions to Gemini API
   return { handled: false };
 }

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useDashboard } from "../context/DashboardContext";
 import {
   Flame,
@@ -68,11 +68,23 @@ function calculateBestStreak(history = {}) {
 }
 
 export default function HabitsView() {
-  const { habits = [], setHabits, isDarkMode } = useDashboard();
+  const { habits = [], setHabits, isDarkMode = true } = useDashboard();
 
   const [habitName, setHabitName] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("Coding");
   const [categoryFilter, setCategoryFilter] = useState("All");
+
+  useEffect(() => {
+    const fontId = "apex-onest-font";
+    if (!document.getElementById(fontId)) {
+      const link = document.createElement("link");
+      link.id = fontId;
+      link.rel = "stylesheet";
+      link.href =
+        "https://fonts.googleapis.com/css2?family=Onest:wght@400;500&display=swap";
+      document.head.appendChild(link);
+    }
+  }, []);
 
   const safeHabits = Array.isArray(habits) ? habits : [];
   const last21Days = useMemo(() => getLastNDays(21), []);
@@ -130,31 +142,32 @@ export default function HabitsView() {
         );
 
   const cardClass = isDarkMode
-    ? "bg-[#0B0C12]/88 glass-ui border border-white/15 text-white shadow-2xl"
-    : "bg-white/85 glass-ui-light border border-black/10 text-zinc-900 shadow-lg";
+    ? "bg-white/[0.06] backdrop-blur-2xl border border-white/[0.16] text-[#eef0f6] shadow-[0_24px_60px_rgba(0,0,0,0.55)]"
+    : "bg-white/85 backdrop-blur-xl border border-black/10 text-zinc-900 shadow-lg";
 
   return (
-    <div className="max-w-4xl mx-auto space-y-5 pt-11 md:pt-0 pb-8 animate-fade-in">
-      {/* Add New Habit Bar (Top Dashboard Header Removed) */}
+    <div
+      className="max-w-4xl mx-auto space-y-5 pt-11 md:pt-0 pb-8 animate-fade-in"
+      style={{ fontFamily: '"Onest", sans-serif' }}
+    >
+      {/* Add New Habit Bar */}
       <form
         onSubmit={handleAddHabit}
-        className={`relative p-4 sm:p-5 rounded-3xl ${cardClass} overflow-hidden space-y-3`}
+        className={`relative p-4 sm:p-6 rounded-3xl ${cardClass} overflow-hidden space-y-3.5`}
       >
-        <div className="pointer-events-none absolute inset-x-10 top-0 h-[1.5px] bg-gradient-to-r from-cyan-400 via-indigo-500 to-fuchsia-500 opacity-85" />
-
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
           <input
             type="text"
             value={habitName}
             onChange={(e) => setHabitName(e.target.value)}
             placeholder="New habit (e.g., 60 Min Focused Coding, Daily CTF Practice)..."
-            className="flex-1 px-4 py-3 rounded-2xl bg-white/[0.04] border border-white/12 focus:border-cyan-400 text-xs sm:text-sm text-white placeholder-zinc-500 focus:outline-none"
+            className="flex-1 h-12 px-5 rounded-full bg-[#04050c]/60 border border-white/[0.16] focus:border-white/45 text-xs sm:text-sm text-[#eef0f6] placeholder-[#b9becf]/60 focus:outline-none"
           />
 
           <button
             type="submit"
             disabled={!habitName.trim()}
-            className="px-5 py-3 rounded-2xl bg-gradient-to-r from-cyan-500 via-indigo-500 to-fuchsia-500 hover:opacity-95 disabled:opacity-40 text-xs sm:text-sm font-bold text-white flex items-center justify-center gap-1.5 transition cursor-pointer shrink-0 shadow-lg"
+            className="h-12 px-6 rounded-full bg-white hover:bg-white/85 disabled:opacity-40 text-xs sm:text-sm font-medium text-[#2f2f33] flex items-center justify-center gap-1.5 transition cursor-pointer shrink-0 shadow-sm"
           >
             <Plus size={16} />
             <span>Add Habit</span>
@@ -162,7 +175,7 @@ export default function HabitsView() {
         </div>
 
         {/* Category Pills */}
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-2">
           {HABIT_CATEGORIES.map((cat) => {
             const active = selectedCategory === cat;
             return (
@@ -170,10 +183,10 @@ export default function HabitsView() {
                 key={cat}
                 type="button"
                 onClick={() => setSelectedCategory(cat)}
-                className={`px-3 py-1 rounded-full text-[11px] font-semibold border transition cursor-pointer ${
+                className={`h-8 px-3.5 rounded-full text-xs font-medium border transition cursor-pointer ${
                   active
-                    ? "bg-cyan-500/20 border-cyan-400/50 text-cyan-200"
-                    : "bg-white/[0.03] hover:bg-white/[0.08] border-white/10 text-zinc-400 hover:text-zinc-200"
+                    ? "bg-white text-[#2f2f33] border-white"
+                    : "bg-white/[0.06] hover:bg-white/[0.12] border-white/[0.14] text-[#b9becf] hover:text-white"
                 }`}
               >
                 {cat}
@@ -191,10 +204,10 @@ export default function HabitsView() {
               key={cat}
               type="button"
               onClick={() => setCategoryFilter(cat)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+              className={`h-9 px-4 rounded-full text-xs font-medium border transition cursor-pointer backdrop-blur-md ${
                 categoryFilter === cat
-                  ? "bg-indigo-500/25 border-indigo-400/50 text-indigo-200"
-                  : "bg-[#0B0C12]/70 border-white/10 text-zinc-400 hover:text-white"
+                  ? "bg-white text-[#2f2f33] border-white"
+                  : "bg-white/[0.06] border-white/[0.14] text-[#b9becf] hover:text-white hover:bg-white/[0.12]"
               }`}
             >
               {cat}
@@ -202,7 +215,7 @@ export default function HabitsView() {
           ))}
         </div>
 
-        <span className="text-[11px] font-mono text-zinc-400">
+        <span className="text-xs font-medium text-[#b9becf]">
           {visibleHabits.length} {visibleHabits.length === 1 ? "Habit" : "Habits"}
         </span>
       </div>
@@ -210,13 +223,13 @@ export default function HabitsView() {
       {/* Habit Cards with 21-Day Consistency Heatmap */}
       {visibleHabits.length === 0 ? (
         <div className={`p-10 rounded-3xl ${cardClass} text-center space-y-2`}>
-          <Sparkles size={26} className="mx-auto text-cyan-400/70" />
-          <p className="text-xs text-zinc-400">
+          <Sparkles size={26} className="mx-auto text-cyan-300/80" />
+          <p className="text-sm text-[#b9becf]">
             No habits in this category yet. Add one above to start tracking.
           </p>
         </div>
       ) : (
-        <div className="space-y-3.5">
+        <div className="space-y-4">
           {visibleHabits.map((habit) => {
             const history = habit.history || {};
             const doneToday = Boolean(history[todayIso]);
@@ -231,8 +244,8 @@ export default function HabitsView() {
             return (
               <div
                 key={habit.id}
-                className={`p-4 sm:p-5 rounded-3xl ${cardClass} transition-all space-y-4 ${
-                  doneToday ? "border-emerald-400/35" : ""
+                className={`p-5 sm:p-6 rounded-3xl ${cardClass} transition-all space-y-4 ${
+                  doneToday ? "border-emerald-400/40" : ""
                 }`}
               >
                 {/* Top Row: Habit Title, Stats & Today Check-in Button */}
@@ -240,34 +253,34 @@ export default function HabitsView() {
                   <div className="space-y-1.5 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       <h3
-                        className={`text-base font-extrabold truncate ${
-                          doneToday ? "text-emerald-200" : "text-white"
+                        className={`text-base sm:text-lg font-medium truncate ${
+                          doneToday ? "text-emerald-200" : "text-[#eef0f6]"
                         }`}
                       >
                         {habit.name}
                       </h3>
 
                       {habit.category && (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/[0.05] border border-white/10 text-[10px] font-mono text-cyan-300">
-                          <Tag size={9} />
+                        <span className="inline-flex items-center gap-1 px-3 py-0.5 rounded-full bg-white/[0.08] border border-white/[0.14] text-[11px] font-medium text-[#b9becf]">
+                          <Tag size={10} />
                           <span>{habit.category}</span>
                         </span>
                       )}
                     </div>
 
                     {/* Habit Metrics Row */}
-                    <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono">
-                      <span className="inline-flex items-center gap-1 font-bold text-amber-300">
+                    <div className="flex flex-wrap items-center gap-3.5 text-xs text-[#b9becf]">
+                      <span className="inline-flex items-center gap-1 font-medium text-amber-300">
                         <Flame size={13} />
                         <span>{currentStreak}d current</span>
                       </span>
 
-                      <span className="inline-flex items-center gap-1 text-indigo-300">
+                      <span className="inline-flex items-center gap-1 text-cyan-200">
                         <Trophy size={12} />
                         <span>{bestStreak}d best</span>
                       </span>
 
-                      <span className="inline-flex items-center gap-1 text-zinc-400">
+                      <span className="inline-flex items-center gap-1 text-[#b9becf]">
                         <CalendarDays size={12} />
                         <span>{totalCompletions} total</span>
                       </span>
@@ -279,13 +292,13 @@ export default function HabitsView() {
                     <button
                       type="button"
                       onClick={() => handleToggleDay(habit.id, todayIso)}
-                      className={`px-4 py-2 rounded-2xl border text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
+                      className={`h-10 px-4 rounded-full border text-xs font-medium flex items-center gap-1.5 transition cursor-pointer ${
                         doneToday
-                          ? "bg-emerald-500/20 border-emerald-400/50 text-emerald-200 shadow-[0_0_18px_rgba(16,185,129,0.22)]"
-                          : "bg-white/[0.05] hover:bg-cyan-500/15 border-white/15 hover:border-cyan-400/45 text-zinc-200 hover:text-cyan-200"
+                          ? "bg-emerald-400/20 border-emerald-300/50 text-emerald-200"
+                          : "bg-white/[0.08] hover:bg-white/[0.15] border-white/[0.16] text-[#eef0f6]"
                       }`}
                     >
-                      <Check size={14} strokeWidth={2.5} />
+                      <Check size={14} strokeWidth={2.4} />
                       <span>{doneToday ? "Done Today" : "Check In"}</span>
                     </button>
 
@@ -293,7 +306,7 @@ export default function HabitsView() {
                       type="button"
                       onClick={() => handleDeleteHabit(habit.id)}
                       title="Delete habit"
-                      className="p-2 rounded-2xl bg-white/[0.04] hover:bg-rose-500/15 border border-white/10 hover:border-rose-400/35 text-zinc-400 hover:text-rose-300 transition cursor-pointer"
+                      className="h-10 w-10 rounded-full bg-white/[0.06] hover:bg-rose-500/15 border border-white/[0.14] hover:border-rose-400/35 text-[#b9becf] hover:text-rose-200 flex items-center justify-center transition cursor-pointer"
                     >
                       <Trash2 size={14} />
                     </button>
@@ -301,8 +314,8 @@ export default function HabitsView() {
                 </div>
 
                 {/* 21-Day Consistency Heatmap Bar */}
-                <div className="pt-3 border-t border-white/[0.07]">
-                  <div className="flex items-center justify-between text-[10px] font-mono text-zinc-500 mb-2">
+                <div className="pt-3.5 border-t border-white/[0.1]">
+                  <div className="flex items-center justify-between text-[11px] text-[#b9becf] mb-2.5">
                     <span>21-Day Consistency</span>
                     <span>Click any day to toggle</span>
                   </div>
@@ -316,12 +329,12 @@ export default function HabitsView() {
                           type="button"
                           onClick={() => handleToggleDay(habit.id, day.iso)}
                           title={`${day.shortDay}, ${day.monthShort} ${day.dateNum}`}
-                          className={`h-7 rounded-lg border flex items-center justify-center text-[10px] font-mono font-bold transition cursor-pointer ${
+                          className={`h-8 rounded-xl border flex items-center justify-center text-[11px] font-medium transition cursor-pointer ${
                             checked
-                              ? "bg-gradient-to-br from-cyan-400/35 to-emerald-500/40 border-emerald-400/60 text-emerald-200 shadow-[0_0_10px_rgba(16,185,129,0.2)]"
+                              ? "bg-white text-[#2f2f33] border-white shadow-sm"
                               : day.isToday
-                              ? "bg-white/[0.06] border-cyan-400/45 text-cyan-200"
-                              : "bg-white/[0.025] hover:bg-white/[0.07] border-white/10 text-zinc-500"
+                              ? "bg-white/[0.1] border-cyan-300/50 text-cyan-200"
+                              : "bg-white/[0.04] hover:bg-white/[0.1] border-white/[0.12] text-[#b9becf]"
                           }`}
                         >
                           {day.dateNum}

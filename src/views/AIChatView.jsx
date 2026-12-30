@@ -5,7 +5,6 @@ import { askApexAIStream } from "../services/aiService";
 import { playNotificationSound } from "../utils/audio";
 import { executeLocalCommand } from "../utils/voiceCommandRouter";
 import {
-  Bot,
   Send,
   Plus,
   MessageSquare,
@@ -30,6 +29,32 @@ const API_BASE = (import.meta.env.VITE_API_URL || "http://localhost:5000/api").r
   /\/$/,
   ""
 );
+
+function FlowLogo({ size = 16 }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M2.5 9c2.5 0 2.5 4.2 5 4.2S10 9 12 9s2.5 4.2 5 4.2S19.5 9 21.5 9"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+      <path
+        d="M2.5 15c2.5 0 2.5 4.2 5 4.2S10 15 12 15s2.5 4.2 5 4.2S19.5 15 21.5 15"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        opacity="0.5"
+      />
+    </svg>
+  );
+}
 
 function getUserStorageKey() {
   const user = getActiveSession();
@@ -99,8 +124,8 @@ function ChatParticleCanvas({ isStreaming, orbState }) {
       if (!parent) return;
       width = parent.clientWidth;
       height = parent.clientHeight;
-      canvas.width = width * dpr;
-      canvas.height = height * dpr;
+      canvas.width = Math.max(1, Math.floor(width * dpr));
+      canvas.height = Math.max(1, Math.floor(height * dpr));
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
 
@@ -188,7 +213,7 @@ function ChatParticleCanvas({ isStreaming, orbState }) {
     <canvas
       ref={canvasRef}
       aria-hidden="true"
-      className="pointer-events-none absolute inset-0 w-full h-full z-0 opacity-80"
+      className="pointer-events-none absolute inset-0 w-full h-full z-0 opacity-75"
     />
   );
 }
@@ -373,12 +398,12 @@ function ParticleBallOrb({ voiceState, onClick }) {
   }, []);
 
   const statusMeta = {
-    idle: { label: "Tap Particle Ball to Resume", color: "text-cyan-300" },
+    idle: { label: "Tap Particle Ball to Resume", color: "text-[#b9becf]" },
     listening: { label: "Listening...", color: "text-cyan-200 animate-pulse" },
-    thinking: { label: "Thinking...", color: "text-fuchsia-300 animate-pulse" },
+    thinking: { label: "Thinking...", color: "text-fuchsia-200 animate-pulse" },
     speaking: {
       label: "Speaking... (Tap to Interrupt)",
-      color: "text-emerald-300 animate-pulse",
+      color: "text-emerald-200 animate-pulse",
     },
   }[voiceState];
 
@@ -397,7 +422,7 @@ function ParticleBallOrb({ voiceState, onClick }) {
       </div>
 
       <span
-        className={`mt-1 text-xs font-mono font-bold uppercase tracking-widest ${statusMeta.color}`}
+        className={`mt-1 text-xs font-medium uppercase tracking-[0.14em] ${statusMeta.color}`}
       >
         {statusMeta.label}
       </span>
@@ -432,10 +457,10 @@ function FormattedMessage({ content }) {
           return (
             <div
               key={idx}
-              className="rounded-2xl bg-[#07080D]/95 border border-white/12 overflow-hidden my-2"
+              className="rounded-2xl bg-[#04050c]/90 border border-white/[0.14] overflow-hidden my-2"
             >
-              <div className="px-3.5 py-1.5 bg-white/[0.04] border-b border-white/10 flex items-center justify-between text-[10px] font-mono text-zinc-400">
-                <span className="uppercase tracking-wider text-cyan-300">
+              <div className="px-3.5 py-1.5 bg-white/[0.05] border-b border-white/[0.1] flex items-center justify-between text-[11px] font-medium text-[#b9becf]">
+                <span className="uppercase tracking-wider text-cyan-200">
                   {lang || "code"}
                 </span>
                 <button
@@ -445,8 +470,8 @@ function FormattedMessage({ content }) {
                 >
                   {copiedIdx === idx ? (
                     <>
-                      <Check size={12} className="text-emerald-400" />
-                      <span className="text-emerald-400">Copied</span>
+                      <Check size={12} className="text-emerald-300" />
+                      <span className="text-emerald-200">Copied</span>
                     </>
                   ) : (
                     <>
@@ -456,7 +481,7 @@ function FormattedMessage({ content }) {
                   )}
                 </button>
               </div>
-              <pre className="p-3.5 overflow-x-auto text-xs font-mono text-zinc-200 leading-relaxed">
+              <pre className="p-3.5 overflow-x-auto text-xs text-[#eef0f6] leading-relaxed">
                 <code>{code}</code>
               </pre>
             </div>
@@ -472,12 +497,12 @@ function FormattedMessage({ content }) {
                 if (!line.trim()) return null;
                 const boldParts = line.split(/(\*\*.*?\*\*)/g);
                 return (
-                  <p key={lineIdx} className="text-zinc-100">
+                  <p key={lineIdx} className="text-[#eef0f6]">
                     {boldParts.map((chunk, cIdx) =>
                       chunk.startsWith("**") && chunk.endsWith("**") ? (
                         <strong
                           key={cIdx}
-                          className="font-bold text-cyan-200"
+                          className="font-medium text-white"
                         >
                           {chunk.slice(2, -2)}
                         </strong>
@@ -541,6 +566,18 @@ export default function AIChatView() {
   const voiceModeActiveRef = useRef(false);
   const resumeTimerRef = useRef(null);
   const isTtsMutedRef = useRef(isTtsMuted);
+
+  useEffect(() => {
+    const fontId = "apex-onest-font";
+    if (!document.getElementById(fontId)) {
+      const link = document.createElement("link");
+      link.id = fontId;
+      link.rel = "stylesheet";
+      link.href =
+        "https://fonts.googleapis.com/css2?family=Onest:wght@400;500&display=swap";
+      document.head.appendChild(link);
+    }
+  }, []);
 
   const syncThreadToCloud = useCallback(async (thread) => {
     const token = getAuthToken();
@@ -1458,10 +1495,10 @@ export default function AIChatView() {
     return (
       <div
         key={thread.id}
-        className={`group px-2.5 py-2 rounded-2xl border flex items-center justify-between gap-1.5 transition-all ${
+        className={`group px-3 py-2 rounded-2xl border flex items-center justify-between gap-1.5 transition-all ${
           isActive
-            ? "bg-gradient-to-r from-cyan-500/20 via-indigo-500/15 to-fuchsia-500/15 border-cyan-400/45 text-white shadow-[0_0_16px_rgba(34,211,238,0.14)]"
-            : "bg-transparent border-transparent hover:bg-white/[0.05] text-zinc-400 hover:text-zinc-100"
+            ? "bg-white text-[#2f2f33] border-white shadow-sm"
+            : "bg-transparent border-transparent hover:bg-white/[0.08] text-[#b9becf] hover:text-[#eef0f6]"
         }`}
       >
         <button
@@ -1472,7 +1509,7 @@ export default function AIChatView() {
           <MessageSquare
             size={14}
             className={
-              isActive ? "text-cyan-300 shrink-0" : "text-zinc-500 shrink-0"
+              isActive ? "text-[#2f2f33] shrink-0" : "text-[#b9becf]/70 shrink-0"
             }
           />
 
@@ -1487,7 +1524,7 @@ export default function AIChatView() {
                 if (e.key === "Escape") setEditingId(null);
               }}
               autoFocus
-              className="w-full px-2 py-0.5 rounded-lg bg-black/60 border border-cyan-400/50 text-xs text-white focus:outline-none"
+              className="w-full px-2 py-0.5 rounded-lg bg-[#04050c]/85 border border-white/25 text-xs text-white focus:outline-none"
             />
           ) : (
             <span className="text-xs font-medium truncate">{thread.title}</span>
@@ -1499,7 +1536,7 @@ export default function AIChatView() {
             <button
               type="button"
               onClick={() => saveRename(thread.id)}
-              className="p-1.5 rounded-lg text-emerald-400 hover:bg-emerald-500/20 cursor-pointer"
+              className="p-1.5 rounded-lg text-emerald-500 hover:bg-emerald-500/20 cursor-pointer"
               title="Save name"
             >
               <Check size={13} />
@@ -1510,10 +1547,12 @@ export default function AIChatView() {
                 type="button"
                 onClick={(e) => handleTogglePin(thread.id, e)}
                 title={thread.pinned ? "Unpin chat" : "Pin chat"}
-                className={`p-1.5 rounded-lg hover:bg-white/10 transition cursor-pointer ${
-                  thread.pinned
-                    ? "text-amber-400"
-                    : "text-zinc-500 hover:text-white"
+                className={`p-1.5 rounded-lg transition cursor-pointer ${
+                  isActive
+                    ? "hover:bg-black/10 text-[#2f2f33]"
+                    : thread.pinned
+                    ? "text-amber-300 hover:bg-white/10"
+                    : "text-[#b9becf]/70 hover:text-white hover:bg-white/10"
                 }`}
               >
                 <Pin size={12} />
@@ -1522,7 +1561,11 @@ export default function AIChatView() {
                 type="button"
                 onClick={(e) => startRename(thread, e)}
                 title="Rename chat"
-                className="p-1.5 rounded-lg text-zinc-500 hover:text-cyan-300 hover:bg-white/10 transition cursor-pointer"
+                className={`p-1.5 rounded-lg transition cursor-pointer ${
+                  isActive
+                    ? "hover:bg-black/10 text-[#2f2f33]"
+                    : "text-[#b9becf]/70 hover:text-white hover:bg-white/10"
+                }`}
               >
                 <Pencil size={12} />
               </button>
@@ -1530,7 +1573,11 @@ export default function AIChatView() {
                 type="button"
                 onClick={(e) => handleDeleteThread(thread.id, e)}
                 title="Delete conversation"
-                className="p-1.5 rounded-lg text-zinc-400 hover:text-rose-400 hover:bg-rose-500/15 transition cursor-pointer"
+                className={`p-1.5 rounded-lg transition cursor-pointer ${
+                  isActive
+                    ? "hover:bg-rose-500/20 text-rose-700"
+                    : "text-[#b9becf]/70 hover:text-rose-300 hover:bg-rose-500/15"
+                }`}
               >
                 <Trash2 size={13} />
               </button>
@@ -1557,26 +1604,25 @@ export default function AIChatView() {
       onMouseUp={(e) => {
         if (e.button === 0) handleSwipeEnd(e.clientX, e.clientY);
       }}
-      className="h-full max-w-6xl mx-auto flex rounded-3xl bg-[#0B0C12]/90 glass-ui border border-white/15 shadow-[0_24px_70px_-15px_rgba(0,0,0,0.9)] overflow-hidden relative animate-fade-in"
+      style={{ fontFamily: '"Onest", sans-serif' }}
+      className="h-full max-w-6xl mx-auto flex rounded-3xl bg-white/[0.06] backdrop-blur-2xl border border-white/[0.16] text-[#eef0f6] shadow-[0_28px_80px_rgba(0,0,0,0.65)] overflow-hidden relative animate-fade-in"
     >
-      <div className="pointer-events-none absolute inset-x-10 top-0 h-[1.5px] bg-gradient-to-r from-cyan-400 via-indigo-500 to-fuchsia-500 z-20 opacity-85" />
-
       {!isSidebarOpen && !isVoiceOrbOpen && (
         <div
           title="Swipe right to open conversation history"
-          className="pointer-events-none absolute left-1.5 top-1/2 -translate-y-1/2 z-20 w-1 h-12 rounded-full bg-cyan-400/45 shadow-[0_0_12px_rgba(34,211,238,0.5)]"
+          className="pointer-events-none absolute left-1.5 top-1/2 -translate-y-1/2 z-20 w-1 h-12 rounded-full bg-white/35"
         />
       )}
 
       {isSidebarOpen && (
-        <aside className="fixed md:static inset-y-0 left-0 z-30 w-72 shrink-0 bg-[#08090E]/98 md:bg-[#08090E]/82 backdrop-blur-2xl border-r border-white/12 flex flex-col p-3.5 transition-all">
+        <aside className="fixed md:static inset-y-0 left-0 z-30 w-72 shrink-0 bg-[#04050c]/92 md:bg-[#04050c]/65 backdrop-blur-2xl border-r border-white/[0.12] flex flex-col p-3.5 transition-all">
           <div className="mb-3">
             <button
               type="button"
               onClick={handleNewChat}
-              className="w-full py-2.5 px-3.5 rounded-2xl bg-gradient-to-r from-cyan-500/20 via-indigo-500/20 to-fuchsia-500/20 hover:from-cyan-500/30 hover:to-fuchsia-500/30 border border-cyan-400/40 text-xs font-bold text-white flex items-center justify-center gap-2 transition cursor-pointer shadow-[0_0_18px_rgba(34,211,238,0.14)]"
+              className="h-10 w-full px-4 rounded-full bg-white hover:bg-white/85 text-xs font-medium text-[#2f2f33] flex items-center justify-center gap-2 transition cursor-pointer shadow-sm"
             >
-              <Plus size={15} className="text-cyan-300" />
+              <Plus size={15} />
               <span>New Chat</span>
             </button>
           </div>
@@ -1584,21 +1630,21 @@ export default function AIChatView() {
           <div className="relative mb-3">
             <Search
               size={13}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500"
+              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#b9becf]"
             />
             <input
               type="text"
               value={searchHistory}
               onChange={(e) => setSearchHistory(e.target.value)}
               placeholder="Search chat history..."
-              className="w-full pl-8 pr-3 py-2 rounded-xl bg-white/[0.04] border border-white/10 focus:border-cyan-400/45 text-xs text-white placeholder-zinc-500 focus:outline-none"
+              className="w-full h-9 pl-9 pr-4 rounded-full bg-white/[0.06] border border-white/[0.14] focus:border-white/40 text-xs text-[#eef0f6] placeholder-[#b9becf]/60 focus:outline-none"
             />
           </div>
 
           <div className="flex-1 overflow-y-auto space-y-4 pr-0.5 scrollbar-none">
             {groupedThreads.pinned.length > 0 && (
               <div className="space-y-1">
-                <div className="px-2 text-[10px] font-mono font-bold uppercase tracking-wider text-amber-400/85">
+                <div className="px-2.5 text-[10px] font-medium uppercase tracking-[0.14em] text-amber-300/85">
                   Pinned
                 </div>
                 {groupedThreads.pinned.map(renderThreadRow)}
@@ -1607,7 +1653,7 @@ export default function AIChatView() {
 
             {groupedThreads.today.length > 0 && (
               <div className="space-y-1">
-                <div className="px-2 text-[10px] font-mono font-bold uppercase tracking-wider text-zinc-500">
+                <div className="px-2.5 text-[10px] font-medium uppercase tracking-[0.14em] text-[#b9becf]/70">
                   Today
                 </div>
                 {groupedThreads.today.map(renderThreadRow)}
@@ -1616,7 +1662,7 @@ export default function AIChatView() {
 
             {groupedThreads.previous.length > 0 && (
               <div className="space-y-1">
-                <div className="px-2 text-[10px] font-mono font-bold uppercase tracking-wider text-zinc-500">
+                <div className="px-2.5 text-[10px] font-medium uppercase tracking-[0.14em] text-[#b9becf]/70">
                   Previous
                 </div>
                 {groupedThreads.previous.map(renderThreadRow)}
@@ -1626,20 +1672,20 @@ export default function AIChatView() {
             {groupedThreads.pinned.length === 0 &&
               groupedThreads.today.length === 0 &&
               groupedThreads.previous.length === 0 && (
-                <div className="text-center text-xs text-zinc-500 py-8">
+                <div className="text-center text-xs text-[#b9becf]/70 py-8">
                   No matching conversations
                 </div>
               )}
           </div>
 
-          <div className="pt-3 mt-2 border-t border-white/10 space-y-2">
+          <div className="pt-3 mt-2 border-t border-white/[0.12] space-y-2">
             <button
               type="button"
               onClick={handleClearAllHistory}
-              className={`w-full px-3 py-2 rounded-xl border text-[11px] font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+              className={`h-9 w-full px-3 rounded-full border text-xs font-medium flex items-center justify-center gap-1.5 transition cursor-pointer ${
                 confirmClearAll
                   ? "bg-rose-500/25 border-rose-400/50 text-rose-200 animate-pulse"
-                  : "bg-white/[0.03] hover:bg-rose-500/12 border-white/10 hover:border-rose-400/35 text-zinc-400 hover:text-rose-300"
+                  : "bg-white/[0.06] hover:bg-rose-500/15 border-white/[0.14] hover:border-rose-400/35 text-[#b9becf] hover:text-rose-200"
               }`}
             >
               <Trash2 size={12} />
@@ -1648,7 +1694,7 @@ export default function AIChatView() {
               </span>
             </button>
 
-            <p className="text-center text-[10px] font-mono text-zinc-500">
+            <p className="text-center text-[10px] text-[#b9becf]/65">
               Swipe left to hide • Swipe right to show
             </p>
           </div>
@@ -1658,23 +1704,23 @@ export default function AIChatView() {
       <div className="flex-1 flex flex-col min-w-0 min-h-0 relative overflow-hidden">
         <ChatParticleCanvas isStreaming={isStreaming} orbState={voiceState} />
 
-        <div className="relative z-10 px-4 py-3 border-b border-white/10 flex items-center justify-between gap-2 bg-[#0B0C12]/60 backdrop-blur-md shrink-0">
-          <div className="flex items-center gap-2 min-w-0">
+        <div className="relative z-10 px-4 py-3 border-b border-white/[0.12] flex items-center justify-between gap-2 bg-[#04050c]/65 backdrop-blur-md shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => setActiveTab("Home")}
               title="Back to Home"
-              className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.1] border border-white/10 text-[11px] font-semibold text-zinc-300 transition cursor-pointer shrink-0"
+              className="hidden sm:inline-flex h-8 px-3 rounded-full items-center gap-1 bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.16] text-xs font-medium text-[#eef0f6] transition cursor-pointer shrink-0"
             >
               <ChevronLeft size={14} />
               <span>Home</span>
             </button>
 
             <div className="flex items-center gap-2 min-w-0">
-              <div className="p-1.5 rounded-xl bg-gradient-to-tr from-cyan-500/20 to-fuchsia-500/20 border border-cyan-400/35 text-cyan-300 shrink-0">
-                <Bot size={16} />
+              <div className="w-8 h-8 rounded-full bg-white/[0.08] border border-white/[0.16] flex items-center justify-center text-[#eef0f6] shrink-0">
+                <FlowLogo size={16} />
               </div>
-              <h2 className="text-xs sm:text-sm font-extrabold text-white truncate">
+              <h2 className="text-xs sm:text-sm font-medium text-[#eef0f6] truncate">
                 {activeThread?.title || "Apex AI"}
               </h2>
             </div>
@@ -1684,7 +1730,7 @@ export default function AIChatView() {
             type="button"
             onClick={openVoiceOrbMode}
             title="Switch to 3D Particle Ball Voice Orb"
-            className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-cyan-500/20 via-indigo-500/20 to-fuchsia-500/20 hover:from-cyan-500/30 hover:to-fuchsia-500/30 border border-cyan-400/45 text-xs font-bold text-cyan-200 flex items-center gap-1.5 transition cursor-pointer shadow-[0_0_16px_rgba(34,211,238,0.18)] shrink-0"
+            className="h-8 px-4 rounded-full bg-white/[0.08] hover:bg-white/[0.16] border border-white/[0.18] text-xs font-medium text-[#eef0f6] flex items-center gap-1.5 transition cursor-pointer shrink-0"
           >
             <AudioWaveform size={14} className="text-cyan-300" />
             <span>Voice Orb</span>
@@ -1692,11 +1738,11 @@ export default function AIChatView() {
         </div>
 
         {isVoiceOrbOpen ? (
-          <div className="relative z-20 flex-1 min-h-0 flex flex-col items-center justify-between p-5 sm:p-8 bg-[#07080E]/82 backdrop-blur-2xl animate-fade-in">
+          <div className="relative z-20 flex-1 min-h-0 flex flex-col items-center justify-between p-5 sm:p-8 bg-[#04050c]/88 backdrop-blur-2xl animate-fade-in">
             <div className="w-full flex items-center justify-between">
-              <span className="px-3 py-1 rounded-full bg-white/[0.05] border border-white/10 text-[11px] font-mono text-cyan-300 flex items-center gap-1.5">
-                <Sparkles size={12} />
-                <span>APEX PARTICLE ORB</span>
+              <span className="h-8 px-3.5 rounded-full bg-white/[0.08] border border-white/[0.16] text-xs font-medium text-[#eef0f6] flex items-center gap-1.5">
+                <Sparkles size={12} className="text-cyan-300" />
+                <span>ApexFlow Particle Orb</span>
               </span>
 
               <div className="flex items-center gap-2">
@@ -1717,10 +1763,10 @@ export default function AIChatView() {
                     }
                   }}
                   title={isTtsMuted ? "Unmute AI Voice" : "Mute AI Voice"}
-                  className="p-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.12] border border-white/10 text-zinc-300 hover:text-white transition cursor-pointer"
+                  className="h-9 w-9 rounded-full bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.16] text-[#eef0f6] flex items-center justify-center transition cursor-pointer"
                 >
                   {isTtsMuted ? (
-                    <VolumeX size={16} className="text-rose-400" />
+                    <VolumeX size={16} className="text-rose-300" />
                   ) : (
                     <Volume2 size={16} className="text-cyan-300" />
                   )}
@@ -1730,7 +1776,7 @@ export default function AIChatView() {
                   type="button"
                   onClick={closeVoiceOrbMode}
                   title="Back to Text Chat"
-                  className="px-3 py-2 rounded-xl bg-white/[0.06] hover:bg-rose-500/20 border border-white/12 hover:border-rose-400/40 text-xs font-semibold text-zinc-200 hover:text-rose-200 flex items-center gap-1 transition cursor-pointer"
+                  className="h-9 px-4 rounded-full bg-white hover:bg-white/85 text-xs font-medium text-[#2f2f33] flex items-center gap-1 transition cursor-pointer"
                 >
                   <X size={14} />
                   <span>Chat</span>
@@ -1746,19 +1792,19 @@ export default function AIChatView() {
 
               <div className="space-y-2 min-h-[68px] px-2">
                 {liveTranscript && (
-                  <p className="text-sm sm:text-base font-semibold text-white">
+                  <p className="text-sm sm:text-base font-medium text-[#eef0f6]">
                     &ldquo;{liveTranscript}&rdquo;
                   </p>
                 )}
 
                 {lastAiVoiceReply && (
-                  <p className="text-xs sm:text-sm text-cyan-200/90 line-clamp-3 leading-relaxed">
+                  <p className="text-xs sm:text-sm text-[#b9becf] line-clamp-3 leading-relaxed">
                     {lastAiVoiceReply}
                   </p>
                 )}
 
                 {voiceError && (
-                  <p className="text-xs text-rose-300 font-medium">
+                  <p className="text-xs text-rose-200 font-medium">
                     {voiceError}
                   </p>
                 )}
@@ -1779,7 +1825,7 @@ export default function AIChatView() {
                     type="button"
                     onClick={openVoiceOrbMode}
                     title="Launch Particle Ball Voice Orb"
-                    className="group p-4 rounded-full bg-[#0B0C12]/80 backdrop-blur-xl border border-cyan-400/35 hover:border-cyan-300 shadow-[0_0_40px_rgba(34,211,238,0.22)] transition cursor-pointer"
+                    className="group p-4 rounded-full bg-white/[0.08] backdrop-blur-xl border border-white/[0.18] hover:border-white/40 transition cursor-pointer"
                   >
                     <AudioWaveform
                       size={30}
@@ -1788,10 +1834,10 @@ export default function AIChatView() {
                   </button>
 
                   <div>
-                    <h3 className="text-xl sm:text-2xl font-extrabold tracking-tight bg-gradient-to-r from-cyan-300 via-white to-fuchsia-400 bg-clip-text text-transparent">
+                    <h3 className="text-xl sm:text-2xl font-medium tracking-[-0.02em] text-[#eef0f6]">
                       How can I help you build today, {userName || "Sumit"}?
                     </h3>
-                    <p className="text-xs text-zinc-400 mt-1.5">
+                    <p className="text-xs sm:text-sm text-[#b9becf] mt-1.5">
                       Type below or tap Voice Orb for hands-free conversation.
                     </p>
                   </div>
@@ -1802,7 +1848,7 @@ export default function AIChatView() {
                         key={prompt}
                         type="button"
                         onClick={() => handleSendMessage(prompt)}
-                        className="p-3 rounded-2xl bg-[#0B0C12]/75 backdrop-blur-md hover:bg-cyan-500/12 border border-white/10 hover:border-cyan-400/40 text-left text-xs text-zinc-300 hover:text-white transition cursor-pointer"
+                        className="p-3.5 rounded-2xl bg-white/[0.06] backdrop-blur-md hover:bg-white/[0.12] border border-white/[0.14] text-left text-xs text-[#b9becf] hover:text-[#eef0f6] transition cursor-pointer"
                       >
                         {prompt}
                       </button>
@@ -1820,31 +1866,31 @@ export default function AIChatView() {
                       }`}
                     >
                       {!isUser && (
-                        <div className="w-8 h-8 rounded-xl bg-[#0B0C12]/85 backdrop-blur-md border border-cyan-400/40 flex items-center justify-center text-cyan-300 shrink-0 mt-0.5">
-                          <Bot size={16} />
+                        <div className="w-8 h-8 rounded-full bg-white/[0.08] backdrop-blur-md border border-white/[0.16] flex items-center justify-center text-[#eef0f6] shrink-0 mt-0.5">
+                          <FlowLogo size={15} />
                         </div>
                       )}
 
                       <div
                         className={`group relative max-w-[85%] sm:max-w-[78%] rounded-2xl px-4 py-3 backdrop-blur-md ${
                           isUser
-                            ? "bg-gradient-to-r from-indigo-600/85 to-cyan-600/85 border border-cyan-400/40 text-white shadow-lg"
+                            ? "bg-white text-[#2f2f33] border border-white shadow-sm"
                             : msg.isError
                             ? "bg-rose-500/15 border border-rose-400/35 text-rose-200"
-                            : "bg-[#0B0C12]/80 border border-white/12 text-zinc-100"
+                            : "bg-white/[0.07] border border-white/[0.14] text-[#eef0f6]"
                         }`}
                       >
                         {isUser ? (
-                          <p className="text-xs sm:text-sm whitespace-pre-wrap select-text">
+                          <p className="text-xs sm:text-sm font-medium whitespace-pre-wrap select-text">
                             {msg.content}
                           </p>
                         ) : msg.content ? (
                           <FormattedMessage content={msg.content} />
                         ) : (
                           <div className="flex items-center gap-1.5 py-1">
-                            <span className="w-2 h-2 rounded-full bg-cyan-400 animate-bounce" />
-                            <span className="w-2 h-2 rounded-full bg-indigo-400 animate-bounce [animation-delay:150ms]" />
-                            <span className="w-2 h-2 rounded-full bg-fuchsia-400 animate-bounce [animation-delay:300ms]" />
+                            <span className="w-2 h-2 rounded-full bg-cyan-300 animate-bounce" />
+                            <span className="w-2 h-2 rounded-full bg-indigo-300 animate-bounce [animation-delay:150ms]" />
+                            <span className="w-2 h-2 rounded-full bg-fuchsia-300 animate-bounce [animation-delay:300ms]" />
                           </div>
                         )}
 
@@ -1857,12 +1903,12 @@ export default function AIChatView() {
                               setTimeout(() => setCopiedMsgId(null), 1500);
                             }}
                             title="Copy response"
-                            className="mt-2 inline-flex items-center gap-1 text-[10px] font-mono text-zinc-500 hover:text-cyan-300 transition cursor-pointer"
+                            className="mt-2 inline-flex items-center gap-1 text-[11px] text-[#b9becf] hover:text-white transition cursor-pointer"
                           >
                             {copiedMsgId === msg.id ? (
                               <>
-                                <Check size={11} className="text-emerald-400" />
-                                <span className="text-emerald-400">Copied</span>
+                                <Check size={11} className="text-emerald-300" />
+                                <span className="text-emerald-200">Copied</span>
                               </>
                             ) : (
                               <>
@@ -1875,7 +1921,7 @@ export default function AIChatView() {
                       </div>
 
                       {isUser && (
-                        <div className="w-8 h-8 rounded-xl bg-[#0B0C12]/85 backdrop-blur-md border border-white/15 flex items-center justify-center text-zinc-200 shrink-0 mt-0.5">
+                        <div className="w-8 h-8 rounded-full bg-white/[0.08] backdrop-blur-md border border-white/[0.16] flex items-center justify-center text-[#eef0f6] shrink-0 mt-0.5">
                           <User size={15} />
                         </div>
                       )}
@@ -1885,7 +1931,7 @@ export default function AIChatView() {
               )}
             </div>
 
-            <div className="relative z-10 p-3 sm:p-4 border-t border-white/10 bg-[#08090E]/75 backdrop-blur-md shrink-0">
+            <div className="relative z-10 p-3 sm:p-4 border-t border-white/[0.12] bg-[#04050c]/70 backdrop-blur-md shrink-0">
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -1897,7 +1943,7 @@ export default function AIChatView() {
                   type="button"
                   onClick={openVoiceOrbMode}
                   title="Open Particle Ball Voice Orb"
-                  className="p-3 rounded-2xl bg-white/[0.05] hover:bg-cyan-500/15 border border-white/12 hover:border-cyan-400/45 text-cyan-300 transition cursor-pointer shrink-0"
+                  className="h-11 w-11 rounded-full bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.16] text-cyan-300 flex items-center justify-center transition cursor-pointer shrink-0"
                 >
                   <Mic size={17} />
                 </button>
@@ -1909,7 +1955,7 @@ export default function AIChatView() {
                   onChange={(e) => setInput(e.target.value)}
                   onKeyDown={handleKeyDown}
                   placeholder="Message Apex AI... (Shift+Enter for new line)"
-                  className="flex-1 px-4 py-3 rounded-2xl bg-white/[0.05] border border-white/12 hover:border-cyan-400/45 focus:border-cyan-400 text-xs sm:text-sm text-white placeholder-zinc-500 focus:outline-none resize-none max-h-32 select-text"
+                  className="flex-1 min-h-[44px] px-5 py-3 rounded-full bg-[#04050c]/65 border border-white/[0.16] hover:border-white/30 focus:border-white/45 text-xs sm:text-sm text-[#eef0f6] placeholder-[#b9becf]/60 focus:outline-none resize-none max-h-32 select-text"
                 />
 
                 {isStreaming ? (
@@ -1917,16 +1963,16 @@ export default function AIChatView() {
                     type="button"
                     onClick={stopGeneration}
                     title="Stop generating"
-                    className="p-3 rounded-2xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/45 text-rose-200 transition cursor-pointer shrink-0"
+                    className="h-11 w-11 rounded-full bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/45 text-rose-200 flex items-center justify-center transition cursor-pointer shrink-0"
                   >
-                    <Square size={17} className="fill-current" />
+                    <Square size={16} className="fill-current" />
                   </button>
                 ) : (
                   <button
                     type="submit"
                     disabled={!input.trim()}
                     title="Send message"
-                    className="p-3 rounded-2xl bg-gradient-to-r from-indigo-500 via-cyan-500 to-fuchsia-500 hover:opacity-95 disabled:opacity-40 disabled:pointer-events-none text-white shadow-[0_8px_22px_rgba(34,211,238,0.25)] transition cursor-pointer shrink-0"
+                    className="h-11 w-11 rounded-full bg-white hover:bg-white/85 disabled:opacity-40 disabled:pointer-events-none text-[#2f2f33] flex items-center justify-center shadow-sm transition cursor-pointer shrink-0"
                   >
                     <Send size={17} />
                   </button>

@@ -234,7 +234,7 @@ router.post("/forgot-password/send-otp", otpSendLimiter, async (req, res) => {
       emailSent: Boolean(mailResult?.sent),
       message: mailResult?.sent
         ? `Password reset OTP sent to ${cleanEmail}`
-        : `OTP generated for ${cleanEmail}. Check server logs if email is delayed.`,
+        : `OTP generated for ${cleanEmail}. Check your email.`,
     });
   } catch (err) {
     return res

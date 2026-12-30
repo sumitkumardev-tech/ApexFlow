@@ -15,10 +15,10 @@ import {
 } from "lucide-react";
 
 const RANK_TIERS = [
-  { min: 0, max: 25, title: "Novice Achiever 🌱", color: "from-emerald-400 to-teal-400" },
-  { min: 25, max: 50, title: "Productive Builder 🚀", color: "from-cyan-400 to-indigo-400" },
-  { min: 50, max: 100, title: "Focus Master ⚡", color: "from-indigo-400 to-fuchsia-400" },
-  { min: 100, max: Infinity, title: "Elite Strategist 🏆", color: "from-amber-400 to-fuchsia-500" },
+  { min: 0, max: 25, title: "Novice Achiever", color: "from-emerald-300 to-teal-300" },
+  { min: 25, max: 50, title: "Productive Builder", color: "from-cyan-300 to-indigo-300" },
+  { min: 50, max: 100, title: "Focus Master", color: "from-indigo-300 to-fuchsia-300" },
+  { min: 100, max: Infinity, title: "Elite Strategist", color: "from-amber-300 to-fuchsia-400" },
 ];
 
 export default function ProfileModal({ isOpen, onClose }) {
@@ -44,7 +44,18 @@ export default function ProfileModal({ isOpen, onClose }) {
 
   const fileInputRef = useRef(null);
 
-  // Sync latest context values & attach Escape / scroll-lock when opened
+  useEffect(() => {
+    const fontId = "apex-onest-font";
+    if (!document.getElementById(fontId)) {
+      const link = document.createElement("link");
+      link.id = fontId;
+      link.rel = "stylesheet";
+      link.href =
+        "https://fonts.googleapis.com/css2?family=Onest:wght@400;500&display=swap";
+      document.head.appendChild(link);
+    }
+  }, []);
+
   useEffect(() => {
     if (!isOpen) return;
 
@@ -88,7 +99,6 @@ export default function ProfileModal({ isOpen, onClose }) {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    // Keep LocalStorage lightweight (< 1.5MB)
     if (file.size > 1.5 * 1024 * 1024) {
       alert("Please select an image smaller than 1.5 MB.");
       return;
@@ -131,99 +141,97 @@ export default function ProfileModal({ isOpen, onClose }) {
       aria-modal="true"
       aria-labelledby="profile-modal-title"
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-md px-4 py-6 animate-fade-in"
+      style={{ fontFamily: '"Onest", sans-serif' }}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#04050c]/80 backdrop-blur-xl px-4 py-6 animate-fade-in"
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-lg rounded-3xl bg-[#0B0C12]/92 glass-ui text-white border border-white/15 p-6 md:p-8 shadow-[0_25px_75px_-15px_rgba(0,0,0,0.9)] overflow-hidden max-h-[92vh] overflow-y-auto"
+        className="relative w-full max-w-lg rounded-3xl bg-white/[0.06] backdrop-blur-2xl text-[#eef0f6] border border-white/[0.16] p-6 md:p-8 shadow-[0_28px_80px_rgba(0,0,0,0.68)] overflow-hidden max-h-[92vh] overflow-y-auto scrollbar-none"
       >
-        {/* Top Gradient Accent Hairline */}
-        <div className="pointer-events-none absolute inset-x-8 top-0 h-[2px] bg-gradient-to-r from-cyan-400 via-indigo-500 to-fuchsia-500 opacity-85" />
-
         {/* Ambient Glows */}
-        <div className="pointer-events-none absolute -top-20 -left-20 w-48 h-48 rounded-full bg-cyan-500/15 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-20 -right-20 w-48 h-48 rounded-full bg-fuchsia-500/15 blur-3xl" />
+        <div className="pointer-events-none absolute -top-24 -left-24 w-56 h-56 rounded-full bg-cyan-500/[0.12] blur-[100px]" />
+        <div className="pointer-events-none absolute -bottom-24 -right-24 w-56 h-56 rounded-full bg-fuchsia-500/[0.12] blur-[100px]" />
 
         {/* Close Button */}
         <button
           type="button"
           onClick={onClose}
           aria-label="Close modal"
-          className="absolute top-5 right-5 z-10 p-2 rounded-xl border border-white/10 bg-white/[0.04] hover:bg-white/[0.12] hover:border-white/25 text-zinc-400 hover:text-white transition cursor-pointer"
+          className="absolute top-5 right-5 z-10 h-9 w-9 rounded-full border border-white/[0.14] bg-white/[0.06] hover:bg-white/[0.14] text-[#b9becf] hover:text-white flex items-center justify-center transition cursor-pointer"
         >
           <X size={16} />
         </button>
 
         {/* Modal Header */}
-        <div className="relative z-10 flex items-center gap-3 mb-5 pr-8">
-          <div className="p-2.5 rounded-2xl bg-cyan-500/15 text-cyan-300 border border-cyan-400/30">
+        <div className="relative z-10 flex items-center gap-3.5 mb-5 pr-10">
+          <div className="w-11 h-11 rounded-full bg-white/[0.08] border border-white/[0.16] text-[#eef0f6] flex items-center justify-center shrink-0">
             <User size={18} />
           </div>
           <div>
             <h3
               id="profile-modal-title"
-              className="text-lg sm:text-xl font-extrabold tracking-tight bg-gradient-to-r from-white via-white to-zinc-300 bg-clip-text text-transparent"
+              className="text-lg sm:text-xl font-medium tracking-[-0.02em] text-[#eef0f6]"
             >
               Profile &amp; Identity
             </h3>
-            <p className="text-xs text-zinc-400 flex items-center gap-1 mt-0.5">
-              <Sparkles size={12} className="text-cyan-400" />
+            <p className="text-xs text-[#b9becf] flex items-center gap-1 mt-0.5">
+              <Sparkles size={12} className="text-cyan-300" />
               <span>Customize your avatar, tagline &amp; focus rank</span>
             </p>
           </div>
         </div>
 
         {/* Live Identity Preview Card */}
-        <div className="relative z-10 p-4 rounded-2xl bg-white/[0.03] border border-white/10 mb-4">
+        <div className="relative z-10 p-4 rounded-2xl bg-[#04050c]/55 border border-white/[0.12] mb-4">
           <div className="flex items-center gap-4">
             <div className="relative shrink-0">
-              <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-cyan-400 via-indigo-500 to-fuchsia-500 p-[2px] shadow-[0_0_24px_rgba(34,211,238,0.28)]">
+              <div className="w-16 h-16 rounded-full bg-white/15 p-[2px]">
                 {showImage ? (
                   <img
                     src={avatarInput}
                     alt="Avatar preview"
-                    className="w-full h-full rounded-[14px] object-cover bg-[#0B0C12]"
+                    className="w-full h-full rounded-full object-cover bg-[#04050c]"
                     onError={() => setAvatarError(true)}
                   />
                 ) : (
-                  <div className="w-full h-full rounded-[14px] bg-[#0B0C12] flex items-center justify-center font-black text-2xl bg-gradient-to-r from-cyan-300 to-fuchsia-400 bg-clip-text text-transparent uppercase">
+                  <div className="w-full h-full rounded-full bg-[#04050c] flex items-center justify-center font-medium text-2xl text-[#eef0f6] uppercase">
                     {nameInput.trim() ? nameInput.trim().charAt(0) : "S"}
                   </div>
                 )}
               </div>
               <span
-                className="absolute -bottom-0.5 -right-0.5 bg-emerald-400 w-3.5 h-3.5 rounded-full border-2 border-[#0B0C12]"
+                className="absolute bottom-0.5 right-0.5 bg-emerald-300 w-3.5 h-3.5 rounded-full border-2 border-[#04050c]"
                 title="Active"
               />
             </div>
 
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-1.5">
-                <h4 className="font-extrabold text-base text-white truncate">
+                <h4 className="font-medium text-base text-[#eef0f6] truncate">
                   {nameInput.trim() || "Sumit"}
                 </h4>
-                <ShieldCheck size={16} className="text-cyan-400 shrink-0" />
+                <ShieldCheck size={16} className="text-cyan-300 shrink-0" />
               </div>
-              <p className="text-xs font-semibold text-cyan-300 mt-0.5">
+              <p className="text-xs font-medium text-cyan-200 mt-0.5">
                 {currentRank.title}
               </p>
-              <p className="text-[11px] text-zinc-400 truncate mt-0.5">
-                {bioInput.trim() || "Focus Master & Builder"}
+              <p className="text-xs text-[#b9becf] truncate mt-0.5">
+                {bioInput.trim() || "Cyber Security & Full Stack Dev"}
               </p>
             </div>
           </div>
 
           {/* Rank Progress Bar */}
-          <div className="mt-3.5 pt-3 border-t border-white/[0.08]">
-            <div className="flex items-center justify-between text-[10px] font-mono text-zinc-400 mb-1.5">
+          <div className="mt-3.5 pt-3 border-t border-white/[0.1]">
+            <div className="flex items-center justify-between text-[11px] text-[#b9becf] mb-1.5 tabular-nums">
               <span>Rank Progress</span>
-              <span className="text-cyan-300 font-semibold">
+              <span className="text-[#eef0f6] font-medium">
                 {currentRank.max === Infinity
                   ? `${totalPoints} XP (Max Tier)`
                   : `${totalPoints} / ${currentRank.max} XP`}
               </span>
             </div>
-            <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
+            <div className="w-full h-1.5 rounded-full bg-white/[0.1] overflow-hidden">
               <div
                 className={`h-full rounded-full bg-gradient-to-r ${currentRank.color} transition-all duration-500`}
                 style={{ width: `${rankProgress}%` }}
@@ -234,29 +242,29 @@ export default function ProfileModal({ isOpen, onClose }) {
 
         {/* Performance Telemetry Grid */}
         <div className="relative z-10 grid grid-cols-3 gap-2.5 mb-5 text-center">
-          <div className="p-2.5 rounded-xl bg-white/[0.03] border border-white/10">
-            <div className="flex items-center justify-center gap-1 text-[10px] text-amber-400 font-semibold mb-0.5">
+          <div className="p-3 rounded-2xl bg-[#04050c]/55 border border-white/[0.12]">
+            <div className="flex items-center justify-center gap-1 text-[11px] text-amber-300 font-medium mb-0.5">
               <Award size={12} /> Total XP
             </div>
-            <div className="text-sm sm:text-base font-black font-mono text-white">
+            <div className="text-sm sm:text-base font-medium text-[#eef0f6] tabular-nums">
               {totalPoints}
             </div>
           </div>
 
-          <div className="p-2.5 rounded-xl bg-white/[0.03] border border-white/10">
-            <div className="flex items-center justify-center gap-1 text-[10px] text-emerald-400 font-semibold mb-0.5">
+          <div className="p-3 rounded-2xl bg-[#04050c]/55 border border-white/[0.12]">
+            <div className="flex items-center justify-center gap-1 text-[11px] text-emerald-300 font-medium mb-0.5">
               <CheckCircle2 size={12} /> Tasks
             </div>
-            <div className="text-sm sm:text-base font-black font-mono text-white">
+            <div className="text-sm sm:text-base font-medium text-[#eef0f6] tabular-nums">
               {completedTodos}/{todos.length}
             </div>
           </div>
 
-          <div className="p-2.5 rounded-xl bg-white/[0.03] border border-white/10">
-            <div className="flex items-center justify-center gap-1 text-[10px] text-fuchsia-400 font-semibold mb-0.5">
+          <div className="p-3 rounded-2xl bg-[#04050c]/55 border border-white/[0.12]">
+            <div className="flex items-center justify-center gap-1 text-[11px] text-fuchsia-300 font-medium mb-0.5">
               <Target size={12} /> Goals
             </div>
-            <div className="text-sm sm:text-base font-black font-mono text-white">
+            <div className="text-sm sm:text-base font-medium text-[#eef0f6] tabular-nums">
               {completedGoals}/{goals.length}
             </div>
           </div>
@@ -265,7 +273,7 @@ export default function ProfileModal({ isOpen, onClose }) {
         {/* Edit Form */}
         <form onSubmit={handleSave} className="relative z-10 space-y-3.5 text-xs">
           <div>
-            <label className="text-zinc-300 font-semibold mb-1.5 block">
+            <label className="text-[#b9becf] font-medium mb-1.5 block">
               Display Name
             </label>
             <input
@@ -273,37 +281,37 @@ export default function ProfileModal({ isOpen, onClose }) {
               value={nameInput}
               onChange={(e) => setNameInput(e.target.value)}
               placeholder="Your name..."
-              className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 hover:border-cyan-400/50 focus:border-cyan-400 text-white placeholder-zinc-500 focus:outline-none transition-colors text-xs"
+              className="w-full h-11 px-4 rounded-full bg-[#04050c]/65 border border-white/[0.16] hover:border-white/30 focus:border-white/45 text-[#eef0f6] placeholder-[#b9becf]/60 focus:outline-none transition-colors text-xs sm:text-sm"
               required
             />
           </div>
 
           <div>
-            <label className="text-zinc-300 font-semibold mb-1.5 block">
+            <label className="text-[#b9becf] font-medium mb-1.5 block">
               Tagline / Role
             </label>
             <input
               type="text"
               value={bioInput}
               onChange={(e) => setBioInput(e.target.value)}
-              placeholder="e.g., Full Stack Developer & Security Enthusiast"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 hover:border-cyan-400/50 focus:border-cyan-400 text-white placeholder-zinc-500 focus:outline-none transition-colors text-xs"
+              placeholder="e.g., Cyber Security & Full Stack Dev"
+              className="w-full h-11 px-4 rounded-full bg-[#04050c]/65 border border-white/[0.16] hover:border-white/30 focus:border-white/45 text-[#eef0f6] placeholder-[#b9becf]/60 focus:outline-none transition-colors text-xs sm:text-sm"
             />
           </div>
 
           <div>
             <div className="flex items-center justify-between mb-1.5">
-              <label className="text-zinc-300 font-semibold flex items-center gap-1.5">
-                <Camera size={13} className="text-cyan-400" />
+              <label className="text-[#b9becf] font-medium flex items-center gap-1.5">
+                <Camera size={13} className="text-cyan-300" />
                 <span>Avatar Image (URL or Upload)</span>
               </label>
 
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/30 text-[10px] font-semibold text-cyan-300 transition cursor-pointer"
+                className="inline-flex items-center gap-1 h-7 px-3 rounded-full bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.16] text-[11px] font-medium text-[#eef0f6] transition cursor-pointer"
               >
-                <Upload size={11} />
+                <Upload size={11} className="text-cyan-300" />
                 <span>Upload File</span>
               </button>
               <input
@@ -323,21 +331,21 @@ export default function ProfileModal({ isOpen, onClose }) {
                 setAvatarError(false);
               }}
               placeholder="Paste image URL or click Upload File..."
-              className="w-full px-3.5 py-2.5 rounded-xl bg-white/[0.04] border border-white/10 hover:border-cyan-400/50 focus:border-cyan-400 text-white placeholder-zinc-500 focus:outline-none transition-colors text-xs"
+              className="w-full h-11 px-4 rounded-full bg-[#04050c]/65 border border-white/[0.16] hover:border-white/30 focus:border-white/45 text-[#eef0f6] placeholder-[#b9becf]/60 focus:outline-none transition-colors text-xs sm:text-sm"
             />
           </div>
 
           {/* Footer Actions */}
-          <div className="flex items-center justify-between pt-4 mt-2 border-t border-white/10">
+          <div className="flex items-center justify-between pt-4 mt-2 border-t border-white/[0.12]">
             <button
               type="button"
               onClick={() => {
                 setNameInput("Sumit");
-                setBioInput("Full Stack Developer & Builder");
+                setBioInput("Cyber Security & Full Stack Dev");
                 setAvatarInput("");
                 setAvatarError(false);
               }}
-              className="flex items-center gap-1.5 text-[11px] text-zinc-400 hover:text-white transition cursor-pointer"
+              className="h-9 px-3.5 rounded-full flex items-center gap-1.5 text-xs text-[#b9becf] hover:text-white hover:bg-white/[0.08] transition cursor-pointer"
             >
               <RotateCcw size={12} /> Reset Default
             </button>
@@ -346,13 +354,13 @@ export default function ProfileModal({ isOpen, onClose }) {
               <button
                 type="button"
                 onClick={onClose}
-                className="px-3.5 py-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.12] border border-white/10 text-xs font-semibold transition cursor-pointer"
+                className="h-9 px-4 rounded-full bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.16] text-xs font-medium text-[#eef0f6] transition cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-500 to-cyan-500 hover:from-indigo-400 hover:to-cyan-400 text-white text-xs font-bold shadow-lg shadow-indigo-500/25 transition flex items-center gap-1.5 cursor-pointer"
+                className="h-9 px-5 rounded-full bg-white hover:bg-white/85 text-[#2f2f33] text-xs font-medium shadow-sm transition flex items-center gap-1.5 cursor-pointer"
               >
                 {savedToast ? (
                   <>

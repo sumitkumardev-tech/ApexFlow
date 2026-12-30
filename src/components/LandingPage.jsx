@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 
 function fluidSimulation(canvas) {
-  canvas.width = canvas.clientWidth;
-  canvas.height = canvas.clientHeight;
+  canvas.width = Math.max(1, canvas.clientWidth);
+  canvas.height = Math.max(1, canvas.clientHeight);
 
   let config = {
     SIM_RESOLUTION: 200,
@@ -34,6 +34,7 @@ function fluidSimulation(canvas) {
     this.dy = 0;
     this.down = false;
     this.moved = false;
+    this.everMoved = false;
     this.color = [30, 0, 300];
   }
 
@@ -42,6 +43,9 @@ function fluidSimulation(canvas) {
   pointers.push(new pointerPrototype());
 
   const { gl, ext } = getWebGLContext(canvas);
+  if (!gl || !ext.formatRGBA) {
+    return () => {};
+  }
 
   if (isMobile()) config.SHADING = false;
   if (!ext.supportLinearFiltering) {
@@ -60,13 +64,17 @@ function fluidSimulation(canvas) {
 
     let gl = canvas.getContext("webgl2", params);
     const isWebGL2 = !!gl;
-    if (!isWebGL2)
+    if (!isWebGL2) {
       gl =
         canvas.getContext("webgl", params) ||
         canvas.getContext("experimental-webgl", params);
+    }
+    if (!gl) {
+      return { gl: null, ext: {} };
+    }
 
-    let halfFloat;
-    let supportLinearFiltering;
+    let halfFloat = null;
+    let supportLinearFiltering = null;
     if (isWebGL2) {
       gl.getExtension("EXT_color_buffer_float");
       supportLinearFiltering = gl.getExtension("OES_texture_float_linear");
@@ -79,18 +87,14 @@ function fluidSimulation(canvas) {
 
     const halfFloatTexType = isWebGL2
       ? gl.HALF_FLOAT
-      : halfFloat.HALF_FLOAT_OES;
+      : halfFloat?.HALF_FLOAT_OES || gl.UNSIGNED_BYTE;
+
     let formatRGBA;
     let formatRG;
     let formatR;
 
     if (isWebGL2) {
-      formatRGBA = getSupportedFormat(
-        gl,
-        gl.RGBA16F,
-        gl.RGBA,
-        halfFloatTexType
-      );
+      formatRGBA = getSupportedFormat(gl, gl.RGBA16F, gl.RGBA, halfFloatTexType);
       formatRG = getSupportedFormat(gl, gl.RG16F, gl.RG, halfFloatTexType);
       formatR = getSupportedFormat(gl, gl.R16F, gl.RED, halfFloatTexType);
     } else {
@@ -127,7 +131,7 @@ function fluidSimulation(canvas) {
   }
 
   function supportRenderTextureFormat(gl, internalFormat, format, type) {
-    let texture = gl.createTexture();
+    const texture = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
@@ -135,7 +139,7 @@ function fluidSimulation(canvas) {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texImage2D(gl.TEXTURE_2D, 0, internalFormat, 4, 4, 0, format, type, null);
 
-    let fbo = gl.createFramebuffer();
+    const fbo = gl.createFramebuffer();
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
     gl.framebufferTexture2D(
       gl.FRAMEBUFFER,
@@ -146,7 +150,9 @@ function fluidSimulation(canvas) {
     );
 
     const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
-    return status == gl.FRAMEBUFFER_COMPLETE;
+    gl.deleteFramebuffer(fbo);
+    gl.deleteTexture(texture);
+    return status === gl.FRAMEBUFFER_COMPLETE;
   }
 
   function isMobile() {
@@ -162,8 +168,9 @@ function fluidSimulation(canvas) {
       gl.attachShader(this.program, fragmentShader);
       gl.linkProgram(this.program);
 
-      if (!gl.getProgramParameter(this.program, gl.LINK_STATUS))
-        throw gl.getProgramInfoLog(this.program);
+      if (!gl.getProgramParameter(this.program, gl.LINK_STATUS)) {
+        throw new Error(gl.getProgramInfoLog(this.program));
+      }
 
       const uniformCount = gl.getProgramParameter(
         this.program,
@@ -188,8 +195,9 @@ function fluidSimulation(canvas) {
     gl.shaderSource(shader, source);
     gl.compileShader(shader);
 
-    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS))
-      throw gl.getShaderInfoLog(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+      throw new Error(gl.getShaderInfoLog(shader));
+    }
 
     return shader;
   }
@@ -555,8 +563,8 @@ function fluidSimulation(canvas) {
   );
 
   function initFramebuffers() {
-    let simRes = getResolution(config.SIM_RESOLUTION);
-    let dyeRes = getResolution(config.DYE_RESOLUTION);
+    const simRes = getResolution(config.SIM_RESOLUTION);
+    const dyeRes = getResolution(config.DYE_RESOLUTION);
 
     simWidth = simRes.width;
     simHeight = simRes.height;
@@ -565,79 +573,28 @@ function fluidSimulation(canvas) {
 
     const texType = ext.halfFloatTexType;
     const rgba = ext.formatRGBA;
-    const rg = ext.formatRG;
-    const r = ext.formatR;
+    const rg = ext.formatRG || rgba;
+    const r = ext.formatR || rgba;
     const filtering = ext.supportLinearFiltering ? gl.LINEAR : gl.NEAREST;
 
-    if (density == null)
-      density = createDoubleFBO(
-        dyeWidth,
-        dyeHeight,
-        rgba.internalFormat,
-        rgba.format,
-        texType,
-        filtering
-      );
-    else
-      density = resizeDoubleFBO(
-        density,
-        dyeWidth,
-        dyeHeight,
-        rgba.internalFormat,
-        rgba.format,
-        texType,
-        filtering
-      );
+    density =
+      density == null
+        ? createDoubleFBO(dyeWidth, dyeHeight, rgba.internalFormat, rgba.format, texType, filtering)
+        : resizeDoubleFBO(density, dyeWidth, dyeHeight, rgba.internalFormat, rgba.format, texType, filtering);
 
-    if (velocity == null)
-      velocity = createDoubleFBO(
-        simWidth,
-        simHeight,
-        rg.internalFormat,
-        rg.format,
-        texType,
-        filtering
-      );
-    else
-      velocity = resizeDoubleFBO(
-        velocity,
-        simWidth,
-        simHeight,
-        rg.internalFormat,
-        rg.format,
-        texType,
-        filtering
-      );
+    velocity =
+      velocity == null
+        ? createDoubleFBO(simWidth, simHeight, rg.internalFormat, rg.format, texType, filtering)
+        : resizeDoubleFBO(velocity, simWidth, simHeight, rg.internalFormat, rg.format, texType, filtering);
 
-    divergence = createFBO(
-      simWidth,
-      simHeight,
-      r.internalFormat,
-      r.format,
-      texType,
-      gl.NEAREST
-    );
-    curl = createFBO(
-      simWidth,
-      simHeight,
-      r.internalFormat,
-      r.format,
-      texType,
-      gl.NEAREST
-    );
-    pressure = createDoubleFBO(
-      simWidth,
-      simHeight,
-      r.internalFormat,
-      r.format,
-      texType,
-      gl.NEAREST
-    );
+    divergence = createFBO(simWidth, simHeight, r.internalFormat, r.format, texType, gl.NEAREST);
+    curl = createFBO(simWidth, simHeight, r.internalFormat, r.format, texType, gl.NEAREST);
+    pressure = createDoubleFBO(simWidth, simHeight, r.internalFormat, r.format, texType, gl.NEAREST);
   }
 
   function createFBO(w, h, internalFormat, format, type, param) {
     gl.activeTexture(gl.TEXTURE0);
-    let texture = gl.createTexture();
+    const texture = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, param);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, param);
@@ -645,15 +602,9 @@ function fluidSimulation(canvas) {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texImage2D(gl.TEXTURE_2D, 0, internalFormat, w, h, 0, format, type, null);
 
-    let fbo = gl.createFramebuffer();
+    const fbo = gl.createFramebuffer();
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
-    gl.framebufferTexture2D(
-      gl.FRAMEBUFFER,
-      gl.COLOR_ATTACHMENT0,
-      gl.TEXTURE_2D,
-      texture,
-      0
-    );
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
     gl.viewport(0, 0, w, h);
     gl.clear(gl.COLOR_BUFFER_BIT);
 
@@ -687,7 +638,7 @@ function fluidSimulation(canvas) {
         fbo2 = value;
       },
       swap() {
-        let temp = fbo1;
+        const temp = fbo1;
         fbo1 = fbo2;
         fbo2 = temp;
       },
@@ -695,7 +646,7 @@ function fluidSimulation(canvas) {
   }
 
   function resizeFBO(target, w, h, internalFormat, format, type, param) {
-    let newFBO = createFBO(w, h, internalFormat, format, type, param);
+    const newFBO = createFBO(w, h, internalFormat, format, type, param);
     clearProgram.bind();
     gl.uniform1i(clearProgram.uniforms.uTexture, target.attach(0));
     gl.uniform1f(clearProgram.uniforms.value, 1);
@@ -704,23 +655,16 @@ function fluidSimulation(canvas) {
   }
 
   function resizeDoubleFBO(target, w, h, internalFormat, format, type, param) {
-    target.read = resizeFBO(
-      target.read,
-      w,
-      h,
-      internalFormat,
-      format,
-      type,
-      param
-    );
+    target.read = resizeFBO(target.read, w, h, internalFormat, format, type, param);
     target.write = createFBO(w, h, internalFormat, format, type, param);
     return target;
   }
 
   initFramebuffers();
   multipleSplats(34);
-  for (let i = 0; i < 8; i++)
-    splatStack.push(10 + parseInt(Math.random() * 10, 10));
+  for (let i = 0; i < 8; i++) {
+    splatStack.push(10 + Math.floor(Math.random() * 10));
+  }
 
   let lastColorChangeTime = Date.now();
   let virtualSeeded = false;
@@ -753,11 +697,7 @@ function fluidSimulation(canvas) {
     if (Date.now() - engineStart < ORBIT_START_DELAY) return;
     const cx = canvas.width / 2;
     const cy = canvas.height / 2;
-    const base = Math.min(
-      ORBIT_RADIUS,
-      canvas.width * 0.35,
-      canvas.height * 0.35
-    );
+    const base = Math.min(ORBIT_RADIUS, canvas.width * 0.35, canvas.height * 0.35);
     const r = base * (0.72 + 0.28 * Math.sin(orbitAngle * 0.37));
     orbitAngle += ORBIT_SPEED;
     const x = cx + Math.cos(orbitAngle) * r;
@@ -808,20 +748,12 @@ function fluidSimulation(canvas) {
     gl.viewport(0, 0, simWidth, simHeight);
 
     curlProgram.bind();
-    gl.uniform2f(
-      curlProgram.uniforms.texelSize,
-      1.0 / simWidth,
-      1.0 / simHeight
-    );
+    gl.uniform2f(curlProgram.uniforms.texelSize, 1.0 / simWidth, 1.0 / simHeight);
     gl.uniform1i(curlProgram.uniforms.uVelocity, velocity.read.attach(0));
     blit(curl.fbo);
 
     vorticityProgram.bind();
-    gl.uniform2f(
-      vorticityProgram.uniforms.texelSize,
-      1.0 / simWidth,
-      1.0 / simHeight
-    );
+    gl.uniform2f(vorticityProgram.uniforms.texelSize, 1.0 / simWidth, 1.0 / simHeight);
     gl.uniform1i(vorticityProgram.uniforms.uVelocity, velocity.read.attach(0));
     gl.uniform1i(vorticityProgram.uniforms.uCurl, curl.attach(1));
     gl.uniform1f(vorticityProgram.uniforms.curl, config.CURL);
@@ -830,15 +762,8 @@ function fluidSimulation(canvas) {
     velocity.swap();
 
     divergenceProgram.bind();
-    gl.uniform2f(
-      divergenceProgram.uniforms.texelSize,
-      1.0 / simWidth,
-      1.0 / simHeight
-    );
-    gl.uniform1i(
-      divergenceProgram.uniforms.uVelocity,
-      velocity.read.attach(0)
-    );
+    gl.uniform2f(divergenceProgram.uniforms.texelSize, 1.0 / simWidth, 1.0 / simHeight);
+    gl.uniform1i(divergenceProgram.uniforms.uVelocity, velocity.read.attach(0));
     blit(divergence.fbo);
 
     clearProgram.bind();
@@ -848,11 +773,7 @@ function fluidSimulation(canvas) {
     pressure.swap();
 
     pressureProgram.bind();
-    gl.uniform2f(
-      pressureProgram.uniforms.texelSize,
-      1.0 / simWidth,
-      1.0 / simHeight
-    );
+    gl.uniform2f(pressureProgram.uniforms.texelSize, 1.0 / simWidth, 1.0 / simHeight);
     gl.uniform1i(pressureProgram.uniforms.uDivergence, divergence.attach(0));
     for (let i = 0; i < config.PRESSURE_ITERATIONS; i++) {
       gl.uniform1i(pressureProgram.uniforms.uPressure, pressure.read.attach(1));
@@ -861,59 +782,33 @@ function fluidSimulation(canvas) {
     }
 
     gradienSubtractProgram.bind();
-    gl.uniform2f(
-      gradienSubtractProgram.uniforms.texelSize,
-      1.0 / simWidth,
-      1.0 / simHeight
-    );
-    gl.uniform1i(
-      gradienSubtractProgram.uniforms.uPressure,
-      pressure.read.attach(0)
-    );
-    gl.uniform1i(
-      gradienSubtractProgram.uniforms.uVelocity,
-      velocity.read.attach(1)
-    );
+    gl.uniform2f(gradienSubtractProgram.uniforms.texelSize, 1.0 / simWidth, 1.0 / simHeight);
+    gl.uniform1i(gradienSubtractProgram.uniforms.uPressure, pressure.read.attach(0));
+    gl.uniform1i(gradienSubtractProgram.uniforms.uVelocity, velocity.read.attach(1));
     blit(velocity.write.fbo);
     velocity.swap();
 
     advectionProgram.bind();
-    gl.uniform2f(
-      advectionProgram.uniforms.texelSize,
-      1.0 / simWidth,
-      1.0 / simHeight
-    );
-    if (!ext.supportLinearFiltering)
-      gl.uniform2f(
-        advectionProgram.uniforms.dyeTexelSize,
-        1.0 / simWidth,
-        1.0 / simHeight
-      );
-    let velocityId = velocity.read.attach(0);
+    gl.uniform2f(advectionProgram.uniforms.texelSize, 1.0 / simWidth, 1.0 / simHeight);
+    if (!ext.supportLinearFiltering) {
+      gl.uniform2f(advectionProgram.uniforms.dyeTexelSize, 1.0 / simWidth, 1.0 / simHeight);
+    }
+    const velocityId = velocity.read.attach(0);
     gl.uniform1i(advectionProgram.uniforms.uVelocity, velocityId);
     gl.uniform1i(advectionProgram.uniforms.uSource, velocityId);
     gl.uniform1f(advectionProgram.uniforms.dt, dt);
-    gl.uniform1f(
-      advectionProgram.uniforms.dissipation,
-      config.VELOCITY_DISSIPATION
-    );
+    gl.uniform1f(advectionProgram.uniforms.dissipation, config.VELOCITY_DISSIPATION);
     blit(velocity.write.fbo);
     velocity.swap();
 
     gl.viewport(0, 0, dyeWidth, dyeHeight);
 
-    if (!ext.supportLinearFiltering)
-      gl.uniform2f(
-        advectionProgram.uniforms.dyeTexelSize,
-        1.0 / dyeWidth,
-        1.0 / dyeHeight
-      );
+    if (!ext.supportLinearFiltering) {
+      gl.uniform2f(advectionProgram.uniforms.dyeTexelSize, 1.0 / dyeWidth, 1.0 / dyeHeight);
+    }
     gl.uniform1i(advectionProgram.uniforms.uVelocity, velocity.read.attach(0));
     gl.uniform1i(advectionProgram.uniforms.uSource, density.read.attach(1));
-    gl.uniform1f(
-      advectionProgram.uniforms.dissipation,
-      config.DENSITY_DISSIPATION
-    );
+    gl.uniform1f(advectionProgram.uniforms.dissipation, config.DENSITY_DISSIPATION);
     blit(density.write.fbo);
     density.swap();
   }
@@ -926,44 +821,28 @@ function fluidSimulation(canvas) {
       gl.disable(gl.BLEND);
     }
 
-    let width = target == null ? gl.drawingBufferWidth : dyeWidth;
-    let height = target == null ? gl.drawingBufferHeight : dyeHeight;
+    const width = target == null ? gl.drawingBufferWidth : dyeWidth;
+    const height = target == null ? gl.drawingBufferHeight : dyeHeight;
 
     gl.viewport(0, 0, width, height);
 
     if (!config.TRANSPARENT) {
       colorProgram.bind();
-      let bc = config.BACK_COLOR;
-      gl.uniform4f(
-        colorProgram.uniforms.color,
-        bc.r / 255,
-        bc.g / 255,
-        bc.b / 255,
-        1
-      );
+      const bc = config.BACK_COLOR;
+      gl.uniform4f(colorProgram.uniforms.color, bc.r / 255, bc.g / 255, bc.b / 255, 1);
       blit(target);
     }
 
     if (target == null && config.TRANSPARENT) {
       backgroundProgram.bind();
-      gl.uniform1f(
-        backgroundProgram.uniforms.aspectRatio,
-        canvas.width / canvas.height
-      );
+      gl.uniform1f(backgroundProgram.uniforms.aspectRatio, canvas.width / Math.max(1, canvas.height));
       blit(null);
     }
 
     if (config.SHADING) {
       displayShadingProgram.bind();
-      gl.uniform2f(
-        displayShadingProgram.uniforms.texelSize,
-        1.0 / width,
-        1.0 / height
-      );
-      gl.uniform1i(
-        displayShadingProgram.uniforms.uTexture,
-        density.read.attach(0)
-      );
+      gl.uniform2f(displayShadingProgram.uniforms.texelSize, 1.0 / width, 1.0 / height);
+      gl.uniform1i(displayShadingProgram.uniforms.uTexture, density.read.attach(0));
     } else {
       displayProgram.bind();
       gl.uniform1i(displayProgram.uniforms.uTexture, density.read.attach(0));
@@ -976,15 +855,8 @@ function fluidSimulation(canvas) {
     gl.viewport(0, 0, simWidth, simHeight);
     splatProgram.bind();
     gl.uniform1i(splatProgram.uniforms.uTarget, velocity.read.attach(0));
-    gl.uniform1f(
-      splatProgram.uniforms.aspectRatio,
-      canvas.width / canvas.height
-    );
-    gl.uniform2f(
-      splatProgram.uniforms.point,
-      x / canvas.width,
-      1.0 - y / canvas.height
-    );
+    gl.uniform1f(splatProgram.uniforms.aspectRatio, canvas.width / Math.max(1, canvas.height));
+    gl.uniform2f(splatProgram.uniforms.point, x / Math.max(1, canvas.width), 1.0 - y / Math.max(1, canvas.height));
     gl.uniform3f(splatProgram.uniforms.color, dx, -dy, 1.0);
     gl.uniform1f(splatProgram.uniforms.radius, config.SPLAT_RADIUS / 100.0);
     blit(velocity.write.fbo);
@@ -1012,12 +884,11 @@ function fluidSimulation(canvas) {
   }
 
   function resizeCanvas() {
-    if (
-      canvas.width != canvas.clientWidth ||
-      canvas.height != canvas.clientHeight
-    ) {
-      canvas.width = canvas.clientWidth;
-      canvas.height = canvas.clientHeight;
+    const nextW = Math.max(1, canvas.clientWidth);
+    const nextH = Math.max(1, canvas.clientHeight);
+    if (canvas.width !== nextW || canvas.height !== nextH) {
+      canvas.width = nextW;
+      canvas.height = nextH;
       initFramebuffers();
     }
   }
@@ -1098,14 +969,16 @@ function fluidSimulation(canvas) {
 
   on(window, "touchend", (e) => {
     const touches = e.changedTouches;
-    for (let i = 0; i < touches.length; i++)
-      for (let j = 0; j < pointers.length; j++)
-        if (touches[i].identifier == pointers[j].id) pointers[j].down = false;
+    for (let i = 0; i < touches.length; i++) {
+      for (let j = 0; j < pointers.length; j++) {
+        if (touches[i].identifier === pointers[j].id) pointers[j].down = false;
+      }
+    }
   });
 
   function generateColor() {
     const h = 0.5 + Math.random() * 0.42;
-    let c = HSVtoRGB(h, 0.95, 1.0);
+    const c = HSVtoRGB(h, 0.95, 1.0);
     c.r *= 0.92;
     c.g *= 0.92;
     c.b *= 0.92;
@@ -1113,12 +986,12 @@ function fluidSimulation(canvas) {
   }
 
   function HSVtoRGB(h, s, v) {
-    let r, g, b, i, f, p, q, t;
-    i = Math.floor(h * 6);
-    f = h * 6 - i;
-    p = v * (1 - s);
-    q = v * (1 - f * s);
-    t = v * (1 - (1 - f) * s);
+    let r, g, b;
+    const i = Math.floor(h * 6);
+    const f = h * 6 - i;
+    const p = v * (1 - s);
+    const q = v * (1 - f * s);
+    const t = v * (1 - (1 - f) * s);
 
     switch (i % 6) {
       case 0: r = v; g = t; b = p; break;
@@ -1126,16 +999,16 @@ function fluidSimulation(canvas) {
       case 2: r = p; g = v; b = t; break;
       case 3: r = p; g = q; b = v; break;
       case 4: r = t; g = p; b = v; break;
-      case 5: r = v; g = p; b = q; break;
+      default: r = v; g = p; b = q; break;
     }
     return { r, g, b };
   }
 
   function getResolution(resolution) {
-    let aspectRatio = gl.drawingBufferWidth / gl.drawingBufferHeight;
+    let aspectRatio = gl.drawingBufferWidth / Math.max(1, gl.drawingBufferHeight);
     if (aspectRatio < 1) aspectRatio = 1.0 / aspectRatio;
-    let max = Math.round(resolution * aspectRatio);
-    let min = Math.round(resolution);
+    const max = Math.round(resolution * aspectRatio);
+    const min = Math.round(resolution);
     return gl.drawingBufferWidth > gl.drawingBufferHeight
       ? { width: max, height: min }
       : { width: min, height: max };
@@ -1159,7 +1032,7 @@ const NAV_INFO = {
     label: "Features",
     title: "Everything You Need in One Hub",
     description:
-      "ApexFlow combines your daily productivity tools into a single cyber-glass workspace with automatic cloud sync.",
+      "ApexFlow combines your daily productivity tools into a single glass workspace with automatic cloud sync.",
     points: [
       "Todo List & Daily Planner to organize your day clearly",
       "Habits tracker, Pomodoro Timer, and Daily Goals",
@@ -1217,8 +1090,12 @@ export default function LandingPage({ onGetStarted, onLogin }) {
       document.head.appendChild(link);
     }
 
+    const reducedMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
     let destroyFluid = null;
-    if (canvasRef.current) {
+    if (canvasRef.current && !reducedMotion) {
       try {
         destroyFluid = fluidSimulation(canvasRef.current);
       } catch (err) {
@@ -1237,12 +1114,19 @@ export default function LandingPage({ onGetStarted, onLogin }) {
   }, []);
 
   useEffect(() => {
+    if (!activeInfoKey) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
     const onKeyDown = (e) => {
       if (e.key === "Escape") setActiveInfoKey(null);
     };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [activeInfoKey]);
 
   const activeInfo = activeInfoKey ? NAV_INFO[activeInfoKey] : null;
 
@@ -1451,6 +1335,7 @@ export default function LandingPage({ onGetStarted, onLogin }) {
         .af-badge {
           display: inline-flex;
           align-items: center;
+          gap: 7px;
           border-radius: 9999px;
           border: 1px solid var(--af-glass-border);
           background: var(--af-glass);
@@ -1517,14 +1402,13 @@ export default function LandingPage({ onGetStarted, onLogin }) {
         }
         @media (min-width: 640px) { .af-footer { padding: 24px 40px; font-size: 13px; } }
 
-        /* Navbar Info Modal */
         .af-modal-backdrop {
           position: fixed;
           inset: 0;
           z-index: 50;
-          background: rgba(4, 5, 12, 0.65);
-          backdrop-filter: blur(8px);
-          -webkit-backdrop-filter: blur(8px);
+          background: rgba(4, 5, 12, 0.72);
+          backdrop-filter: blur(10px);
+          -webkit-backdrop-filter: blur(10px);
           display: flex;
           align-items: center;
           justify-content: center;
@@ -1539,9 +1423,11 @@ export default function LandingPage({ onGetStarted, onLogin }) {
           text-align: left;
           border-radius: 24px;
           border: 1px solid var(--af-glass-border);
-          background: rgba(11, 12, 18, 0.92);
+          background: rgba(255, 255, 255, 0.08);
+          backdrop-filter: blur(24px);
+          -webkit-backdrop-filter: blur(24px);
           padding: 28px;
-          box-shadow: 0 24px 70px rgba(0, 0, 0, 0.85);
+          box-shadow: 0 28px 80px rgba(0, 0, 0, 0.85);
           animation: afPopIn 220ms var(--af-ease);
         }
 
@@ -1552,8 +1438,8 @@ export default function LandingPage({ onGetStarted, onLogin }) {
           width: 32px;
           height: 32px;
           border-radius: 9999px;
-          border: 1px solid rgba(255,255,255,0.14);
-          background: rgba(255,255,255,0.06);
+          border: 1px solid rgba(255,255,255,0.16);
+          background: rgba(255,255,255,0.08);
           color: var(--af-muted);
           font-size: 18px;
           line-height: 1;
@@ -1565,14 +1451,14 @@ export default function LandingPage({ onGetStarted, onLogin }) {
         }
         .af-modal-close:hover {
           color: #ffffff;
-          background: rgba(255,255,255,0.14);
+          background: rgba(255,255,255,0.16);
         }
 
         .af-modal-tag {
           display: inline-block;
           font-size: 11px;
           font-weight: 500;
-          letter-spacing: 0.04em;
+          letter-spacing: 0.08em;
           text-transform: uppercase;
           color: #67e8f9;
           margin-bottom: 10px;
@@ -1599,11 +1485,12 @@ export default function LandingPage({ onGetStarted, onLogin }) {
           flex-direction: column;
           gap: 10px;
           margin-bottom: 22px;
+          padding: 0;
         }
 
         .af-modal-list li {
           font-size: 13.5px;
-          color: #e4e7f1;
+          color: #eef0f6;
           display: flex;
           align-items: flex-start;
           gap: 10px;
@@ -1614,7 +1501,7 @@ export default function LandingPage({ onGetStarted, onLogin }) {
           width: 6px;
           height: 6px;
           border-radius: 9999px;
-          background: #22d3ee;
+          background: #67e8f9;
           margin-top: 7px;
           flex-shrink: 0;
         }
@@ -1628,7 +1515,6 @@ export default function LandingPage({ onGetStarted, onLogin }) {
           to { opacity: 1; transform: translateY(0) scale(1); }
         }
 
-        /* Reveal Animations */
         .af-reveal {
           opacity: 0;
           transition: opacity 700ms var(--af-ease), transform 700ms var(--af-ease);
@@ -1721,7 +1607,12 @@ export default function LandingPage({ onGetStarted, onLogin }) {
 
       {/* 4. Center Hero Column */}
       <div className="af-center">
-        
+        <span
+          className={`af-badge af-reveal af-from-top ${visible ? "is-in" : ""}`}
+          style={{ transitionDelay: "300ms" }}
+        >
+          Flowstate Engine • Live Sync
+        </span>
 
         <h1 className="af-heading">
           {HEADING_WORDS.map((word, i) => (

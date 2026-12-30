@@ -5,6 +5,32 @@ const API_BASE = (import.meta.env.VITE_API_URL || "http://localhost:5000/api").r
   ""
 );
 
+function parseSseLine(line, onDelta) {
+  const trimmed = line.replace(/\r$/, "").trim();
+  if (!trimmed.startsWith("data:")) return { done: false };
+
+  const raw = trimmed.slice(5).trim();
+  if (!raw) return { done: false };
+  if (raw === "[DONE]") return { done: true };
+
+  let payload;
+  try {
+    payload = JSON.parse(raw);
+  } catch {
+    return { done: false };
+  }
+
+  if (payload.error) {
+    throw new Error(payload.error);
+  }
+
+  if (typeof payload.delta === "string" && payload.delta.length > 0) {
+    onDelta(payload.delta);
+  }
+
+  return { done: Boolean(payload.done) };
+}
+
 export async function askApexAIStream(
   prompt,
   history = [],
@@ -34,12 +60,18 @@ export async function askApexAIStream(
   });
 
   if (!res.ok) {
-    let errMsg = `AI request failed (${res.status})`;
+    let errMsg =
+      res.status === 401
+        ? "Session expired. Please log in again."
+        : `AI request failed (${res.status})`;
     try {
-      const errData = await res.json();
-      if (errData?.error) errMsg = errData.error;
+      const rawText = await res.text();
+      if (rawText) {
+        const errData = JSON.parse(rawText);
+        if (errData?.error) errMsg = errData.error;
+      }
     } catch {
-      // Fallback status message
+      // Keep fallback status message
     }
     throw new Error(errMsg);
   }
@@ -53,6 +85,13 @@ export async function askApexAIStream(
   let buffer = "";
   let accumulated = "";
 
+  const applyDelta = (delta) => {
+    accumulated += delta;
+    if (typeof onChunk === "function") {
+      onChunk(accumulated);
+    }
+  };
+
   while (true) {
     const { done, value } = await reader.read();
     if (done) break;
@@ -62,31 +101,21 @@ export async function askApexAIStream(
     buffer = lines.pop() || "";
 
     for (const line of lines) {
-      const trimmed = line.trim();
-      if (!trimmed.startsWith("data:")) continue;
-      const raw = trimmed.slice(5).trim();
-      if (!raw) continue;
-
-      let payload;
-      try {
-        payload = JSON.parse(raw);
-      } catch {
-        continue;
-      }
-
-      if (payload.error) {
-        throw new Error(payload.error);
-      }
-      if (payload.delta) {
-        accumulated += payload.delta;
-        if (typeof onChunk === "function") {
-          onChunk(accumulated);
+      const status = parseSseLine(line, applyDelta);
+      if (status.done) {
+        try {
+          reader.cancel().catch(() => {});
+        } catch {
+          // Ignore
         }
-      }
-      if (payload.done) {
         return accumulated;
       }
     }
+  }
+
+  buffer += decoder.decode();
+  if (buffer.trim()) {
+    parseSseLine(buffer, applyDelta);
   }
 
   return accumulated;

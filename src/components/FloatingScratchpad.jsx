@@ -29,7 +29,6 @@ function loadInitialNotes() {
         return parsed;
       }
     }
-    // Migrate legacy single-string scratchpad if present
     const legacy = localStorage.getItem("dash_scratchpad");
     if (legacy && typeof legacy === "string") {
       return [
@@ -56,6 +55,18 @@ export default function FloatingScratchpad() {
     return initial[0]?.id ?? 1;
   });
   const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    const fontId = "apex-onest-font";
+    if (!document.getElementById(fontId)) {
+      const link = document.createElement("link");
+      link.id = fontId;
+      link.rel = "stylesheet";
+      link.href =
+        "https://fonts.googleapis.com/css2?family=Onest:wght@400;500&display=swap";
+      document.head.appendChild(link);
+    }
+  }, []);
 
   const safeNotes =
     Array.isArray(notes) && notes.length > 0 ? notes : DEFAULT_NOTES;
@@ -147,32 +158,29 @@ export default function FloatingScratchpad() {
   const charCount = activeNote?.content?.length || 0;
 
   return (
-    <>
+    <div style={{ fontFamily: '"Onest", sans-serif' }}>
       {/* Floating Action Button (Bottom-Right) */}
       <button
         type="button"
         onClick={handleToggleOpen}
         aria-label={isOpen ? "Close Scratchpad" : "Open Quick Scratchpad"}
         title="Quick Scratchpad"
-        className={`fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40 p-3.5 rounded-2xl border backdrop-blur-2xl shadow-[0_14px_38px_rgba(0,0,0,0.85)] transition-all duration-200 cursor-pointer active:scale-95 ${
+        className={`fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-40 h-12 w-12 rounded-full border backdrop-blur-2xl shadow-[0_14px_38px_rgba(0,0,0,0.75)] flex items-center justify-center transition-all duration-200 cursor-pointer active:scale-95 ${
           isOpen
-            ? "bg-cyan-500/25 border-cyan-400/55 text-cyan-200"
-            : "bg-[#0B0C12]/90 hover:bg-[#0B0C12] border-white/15 hover:border-cyan-400/45 text-cyan-300"
+            ? "bg-white border-white text-[#2f2f33]"
+            : "bg-[#04050c]/88 hover:bg-white/[0.14] border-white/[0.16] text-[#eef0f6]"
         }`}
       >
-        {isOpen ? <X size={20} /> : <StickyNote size={20} />}
+        {isOpen ? <X size={19} /> : <StickyNote size={19} className="text-cyan-300" />}
       </button>
 
       {/* Expandable Glassmorphic Scratchpad Popover */}
       {isOpen && activeNote && (
-        <div className="fixed bottom-20 right-3 left-3 sm:left-auto sm:right-6 z-40 sm:w-[370px] rounded-3xl bg-[#0B0C12]/95 backdrop-blur-2xl border border-white/15 shadow-[0_24px_70px_rgba(0,0,0,0.92)] overflow-hidden animate-fade-in">
-          {/* Top Gradient Accent Hairline */}
-          <div className="pointer-events-none absolute inset-x-8 top-0 h-[1.5px] bg-gradient-to-r from-cyan-400 via-indigo-500 to-fuchsia-500" />
-
+        <div className="fixed bottom-20 right-3 left-3 sm:left-auto sm:right-6 z-40 sm:w-[370px] rounded-3xl bg-[#04050c]/92 backdrop-blur-2xl border border-white/[0.16] text-[#eef0f6] shadow-[0_28px_80px_rgba(0,0,0,0.82)] overflow-hidden animate-fade-in">
           {/* Header */}
-          <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs font-bold text-cyan-300">
-              <Sparkles size={14} />
+          <div className="px-4 py-3 border-b border-white/[0.12] flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-medium text-[#eef0f6]">
+              <Sparkles size={14} className="text-cyan-300" />
               <span>Quick Scratchpad</span>
             </div>
 
@@ -181,7 +189,7 @@ export default function FloatingScratchpad() {
                 type="button"
                 onClick={handleAddNote}
                 title="New Note Tab"
-                className="p-1.5 rounded-xl bg-white/[0.05] hover:bg-cyan-500/20 border border-white/10 text-zinc-300 hover:text-cyan-200 transition cursor-pointer"
+                className="h-8 w-8 rounded-full bg-white/[0.06] hover:bg-white/[0.14] border border-white/[0.14] text-[#eef0f6] flex items-center justify-center transition cursor-pointer"
               >
                 <Plus size={14} />
               </button>
@@ -191,10 +199,10 @@ export default function FloatingScratchpad() {
                 onClick={handleCopy}
                 disabled={!activeNote.content}
                 title="Copy Note"
-                className="p-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.12] border border-white/10 text-zinc-300 hover:text-white disabled:opacity-35 transition cursor-pointer"
+                className="h-8 w-8 rounded-full bg-white/[0.06] hover:bg-white/[0.14] border border-white/[0.14] text-[#eef0f6] disabled:opacity-35 flex items-center justify-center transition cursor-pointer"
               >
                 {copied ? (
-                  <Check size={14} className="text-emerald-400" />
+                  <Check size={14} className="text-emerald-300" />
                 ) : (
                   <Copy size={14} />
                 )}
@@ -204,7 +212,7 @@ export default function FloatingScratchpad() {
                 type="button"
                 onClick={() => handleDeleteNote(activeNote.id)}
                 title="Delete Note"
-                className="p-1.5 rounded-xl bg-white/[0.05] hover:bg-rose-500/20 border border-white/10 text-zinc-400 hover:text-rose-300 transition cursor-pointer"
+                className="h-8 w-8 rounded-full bg-white/[0.06] hover:bg-rose-500/20 border border-white/[0.14] hover:border-rose-400/40 text-[#b9becf] hover:text-rose-200 flex items-center justify-center transition cursor-pointer"
               >
                 <Trash2 size={14} />
               </button>
@@ -213,7 +221,7 @@ export default function FloatingScratchpad() {
 
           {/* Note Tabs Strip */}
           {safeNotes.length > 1 && (
-            <div className="px-3 py-2 border-b border-white/[0.07] flex items-center gap-1.5 overflow-x-auto scrollbar-none">
+            <div className="px-3 py-2 border-b border-white/[0.1] flex items-center gap-1.5 overflow-x-auto scrollbar-none">
               {safeNotes.map((n) => {
                 const isSelected = n.id === activeNote.id;
                 return (
@@ -221,10 +229,10 @@ export default function FloatingScratchpad() {
                     key={n.id}
                     type="button"
                     onClick={() => setActiveNoteId(n.id)}
-                    className={`px-2.5 py-1 rounded-xl text-[11px] font-semibold truncate max-w-[110px] border transition cursor-pointer shrink-0 ${
+                    className={`h-7 px-3 rounded-full text-[11px] font-medium truncate max-w-[115px] border transition cursor-pointer shrink-0 ${
                       isSelected
-                        ? "bg-cyan-500/20 border-cyan-400/45 text-cyan-200"
-                        : "bg-white/[0.03] border-white/10 text-zinc-400 hover:text-white"
+                        ? "bg-white border-white text-[#2f2f33]"
+                        : "bg-white/[0.06] border-white/[0.14] text-[#b9becf] hover:text-white"
                     }`}
                   >
                     {n.title || "Untitled"}
@@ -235,13 +243,13 @@ export default function FloatingScratchpad() {
           )}
 
           {/* Note Title & Textarea */}
-          <div className="p-3.5 space-y-2">
+          <div className="p-3.5 space-y-2.5">
             <input
               type="text"
               value={activeNote.title}
               onChange={(e) => handleUpdateTitle(e.target.value)}
               placeholder="Note title..."
-              className="w-full px-2.5 py-1.5 rounded-xl bg-white/[0.04] border border-white/10 focus:border-cyan-400/50 text-xs font-bold text-white placeholder-zinc-500 focus:outline-none"
+              className="w-full h-9 px-3.5 rounded-full bg-white/[0.06] border border-white/[0.14] focus:border-white/40 text-xs font-medium text-[#eef0f6] placeholder-[#b9becf]/60 focus:outline-none"
             />
 
             <textarea
@@ -249,16 +257,16 @@ export default function FloatingScratchpad() {
               value={activeNote.content}
               onChange={(e) => handleUpdateContent(e.target.value)}
               placeholder="Jot down quick ideas, commands, links, or reminders..."
-              className="w-full p-3 rounded-2xl bg-white/[0.03] border border-white/10 focus:border-cyan-400/50 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none resize-none leading-relaxed select-text"
+              className="w-full p-3.5 rounded-2xl bg-white/[0.05] border border-white/[0.14] focus:border-white/40 text-xs text-[#eef0f6] placeholder-[#b9becf]/60 focus:outline-none resize-none leading-relaxed select-text"
             />
 
-            <div className="flex items-center justify-between px-1 text-[10px] font-mono text-zinc-500">
+            <div className="flex items-center justify-between px-1 text-[11px] text-[#b9becf] tabular-nums">
               <span>Auto-saved locally</span>
               <span>{charCount} chars</span>
             </div>
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 }

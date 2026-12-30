@@ -26,13 +26,13 @@ function getWeatherMeta(code) {
     return { label: "Partly Cloudy", icon: CloudSun, accent: "text-cyan-300" };
   }
   if (code >= 51) {
-    return { label: "Rain / Showers", icon: CloudRain, accent: "text-sky-400" };
+    return { label: "Rain / Showers", icon: CloudRain, accent: "text-sky-300" };
   }
-  return { label: "Overcast", icon: Cloud, accent: "text-zinc-300" };
+  return { label: "Overcast", icon: Cloud, accent: "text-[#b9becf]" };
 }
 
 export default function WeatherView() {
-  const { isDarkMode, soundEnabled } = useDashboard();
+  const { isDarkMode = true, soundEnabled } = useDashboard();
 
   const [cityInput, setCityInput] = useState("");
   const [loading, setLoading] = useState(false);
@@ -59,6 +59,18 @@ export default function WeatherView() {
     ],
   });
 
+  useEffect(() => {
+    const fontId = "apex-onest-font";
+    if (!document.getElementById(fontId)) {
+      const link = document.createElement("link");
+      link.id = fontId;
+      link.rel = "stylesheet";
+      link.href =
+        "https://fonts.googleapis.com/css2?family=Onest:wght@400;500&display=swap";
+      document.head.appendChild(link);
+    }
+  }, []);
+
   const getWindDirection = (deg) => {
     if (typeof deg !== "number") return "NE";
     const dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
@@ -79,7 +91,6 @@ export default function WeatherView() {
       const daily = data.daily || {};
       const meta = getWeatherMeta(curr.weather_code ?? 0);
 
-      // Extract current hour visibility in km
       const visMeters = data.hourly?.visibility?.[0];
       const visKm =
         typeof visMeters === "number" ? Math.round(visMeters / 1000) : 10;
@@ -178,8 +189,8 @@ export default function WeatherView() {
   const CurrentIcon = currentMeta.icon;
 
   const cardClass = isDarkMode
-    ? "bg-[#0B0C12]/88 glass-ui border border-white/15 text-white shadow-2xl"
-    : "bg-white/85 glass-ui-light border border-black/10 text-zinc-900 shadow-lg";
+    ? "bg-white/[0.06] backdrop-blur-2xl border border-white/[0.16] text-[#eef0f6] shadow-[0_24px_60px_rgba(0,0,0,0.55)]"
+    : "bg-white/85 backdrop-blur-xl border border-black/10 text-zinc-900 shadow-lg";
 
   const detailItems = [
     {
@@ -221,15 +232,18 @@ export default function WeatherView() {
   ];
 
   return (
-    <div className="max-w-4xl mx-auto space-y-5 pt-11 md:pt-0 pb-8 animate-fade-in">
+    <div
+      className="max-w-4xl mx-auto space-y-5 pt-11 md:pt-0 pb-8 animate-fade-in"
+      style={{ fontFamily: '"Onest", sans-serif' }}
+    >
       {/* Header & City Search */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-1">
         <div>
-          <h2 className="text-2xl font-extrabold tracking-tight bg-gradient-to-r from-cyan-300 via-white to-fuchsia-400 bg-clip-text text-transparent">
+          <h2 className="text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[#eef0f6]">
             Weather
           </h2>
-          <p className="text-xs text-zinc-400 mt-0.5 flex items-center gap-1.5">
-            <MapPin size={12} className="text-cyan-400" />
+          <p className="text-xs sm:text-sm text-[#b9becf] mt-0.5 flex items-center gap-1.5">
+            <MapPin size={13} className="text-cyan-300" />
             <span>{weather.city}</span>
           </p>
         </div>
@@ -238,21 +252,21 @@ export default function WeatherView() {
           <div className="relative flex-1 sm:w-64">
             <Search
               size={14}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400"
+              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#b9becf]"
             />
             <input
               type="text"
               value={cityInput}
               onChange={(e) => setCityInput(e.target.value)}
               placeholder="Search city..."
-              className="w-full pl-9 pr-3 py-2 rounded-2xl bg-[#0B0C12]/85 border border-white/15 focus:border-cyan-400 text-xs text-white placeholder-zinc-500 focus:outline-none"
+              className="w-full h-10 pl-9 pr-4 rounded-full bg-[#04050c]/60 border border-white/[0.16] focus:border-white/45 text-xs sm:text-sm text-[#eef0f6] placeholder-[#b9becf]/60 focus:outline-none"
             />
           </div>
 
           <button
             type="submit"
             disabled={loading}
-            className="px-4 py-2 rounded-2xl bg-gradient-to-r from-cyan-500 to-indigo-600 hover:opacity-95 disabled:opacity-50 text-xs font-bold text-white transition cursor-pointer shrink-0"
+            className="h-10 px-5 rounded-full bg-white hover:bg-white/85 disabled:opacity-50 text-xs sm:text-sm font-medium text-[#2f2f33] transition cursor-pointer shrink-0 shadow-sm flex items-center justify-center"
           >
             {loading ? <RefreshCw size={14} className="animate-spin" /> : "Search"}
           </button>
@@ -260,7 +274,7 @@ export default function WeatherView() {
       </div>
 
       {errorMsg && (
-        <div className="px-4 py-2.5 rounded-2xl bg-rose-500/15 border border-rose-400/35 text-xs text-rose-200">
+        <div className="px-4 py-2.5 rounded-2xl bg-rose-500/12 border border-rose-400/35 text-xs text-rose-200">
           {errorMsg}
         </div>
       )}
@@ -269,42 +283,42 @@ export default function WeatherView() {
       <div
         className={`relative p-6 sm:p-8 rounded-3xl ${cardClass} overflow-hidden flex items-center justify-between gap-6`}
       >
-        <div className="pointer-events-none absolute inset-x-10 top-0 h-[1.5px] bg-gradient-to-r from-cyan-400 via-indigo-500 to-fuchsia-500 opacity-85" />
+        <div className="pointer-events-none absolute -top-24 -right-24 w-64 h-64 rounded-full bg-cyan-500/[0.12] blur-[100px]" />
 
-        <div className="space-y-1.5">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-400/35 text-[11px] font-mono font-bold text-cyan-300">
-            <MapPin size={11} />
+        <div className="relative z-10 space-y-2">
+          <span className="inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full bg-white/[0.08] border border-white/[0.16] text-xs font-medium text-[#eef0f6]">
+            <MapPin size={12} className="text-cyan-300" />
             <span>{weather.city}</span>
           </span>
 
-          <div className="text-5xl sm:text-6xl font-black font-mono tracking-tight bg-gradient-to-r from-cyan-300 via-white to-indigo-300 bg-clip-text text-transparent pt-1">
+          <div className="text-5xl sm:text-6xl font-medium tracking-[-0.03em] text-[#eef0f6] tabular-nums pt-1">
             {weather.temp}°C
           </div>
 
-          <p className="text-sm font-semibold text-zinc-300">
+          <p className="text-sm text-[#b9becf]">
             {weather.condition} • Feels like {weather.feelsLike}°C
           </p>
         </div>
 
-        <div className="p-5 sm:p-6 rounded-3xl bg-white/[0.04] border border-white/12 shadow-[0_0_40px_rgba(34,211,238,0.18)]">
+        <div className="relative z-10 p-5 sm:p-6 rounded-3xl bg-white/[0.06] border border-white/[0.14]">
           <CurrentIcon size={54} className={currentMeta.accent} />
         </div>
       </div>
 
-      {/* Weather Conditions Grid (Humidity, Wind, Pressure, Visibility, High/Low) */}
+      {/* Weather Conditions Grid */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
         {detailItems.map((item) => {
           const Icon = item.icon;
           return (
             <div
               key={item.label}
-              className={`p-3.5 rounded-2xl ${cardClass} flex flex-col justify-between gap-2`}
+              className={`p-4 rounded-2xl ${cardClass} flex flex-col justify-between gap-2.5`}
             >
-              <div className="flex items-center justify-between text-[11px] font-semibold text-zinc-400">
+              <div className="flex items-center justify-between text-[11px] font-medium text-[#b9becf]">
                 <span>{item.label}</span>
                 <Icon size={14} className={item.accent} />
               </div>
-              <div className="text-sm font-extrabold font-mono text-white">
+              <div className="text-sm font-medium text-[#eef0f6] tabular-nums">
                 {item.value}
               </div>
             </div>
@@ -313,8 +327,8 @@ export default function WeatherView() {
       </div>
 
       {/* 5-Day Forecast Strip */}
-      <div className={`p-5 rounded-3xl ${cardClass}`}>
-        <h3 className="text-xs font-mono font-bold uppercase tracking-wider text-zinc-400 mb-3.5">
+      <div className={`p-5 sm:p-6 rounded-3xl ${cardClass}`}>
+        <h3 className="text-xs font-medium uppercase tracking-[0.12em] text-[#b9becf] mb-4">
           5-Day Forecast
         </h3>
 
@@ -325,18 +339,18 @@ export default function WeatherView() {
             return (
               <div
                 key={`${item.day}-${idx}`}
-                className="p-3.5 rounded-2xl bg-white/[0.04] border border-white/10 flex flex-col items-center text-center gap-2"
+                className="p-4 rounded-2xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.12] flex flex-col items-center text-center gap-2 transition"
               >
-                <span className="text-xs font-bold text-zinc-300">
+                <span className="text-xs font-medium text-[#eef0f6]">
                   {item.day}
                 </span>
                 <DayIcon size={22} className={dayMeta.accent} />
-                <div className="text-xs font-mono font-bold">
-                  <span className="text-cyan-300">{item.max}°</span>
-                  <span className="text-zinc-500 mx-1">/</span>
-                  <span className="text-zinc-400">{item.min}°</span>
+                <div className="text-xs font-medium tabular-nums">
+                  <span className="text-[#eef0f6]">{item.max}°</span>
+                  <span className="text-[#b9becf]/60 mx-1">/</span>
+                  <span className="text-[#b9becf]">{item.min}°</span>
                 </div>
-                <span className="text-[10px] font-mono text-sky-300/80">
+                <span className="text-[11px] text-sky-300/85">
                   {item.rainChance}% rain
                 </span>
               </div>
