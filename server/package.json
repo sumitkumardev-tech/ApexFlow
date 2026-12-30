@@ -1,15 +1,18 @@
 {
   "name": "server",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "ApexFlow backend API server",
+  "main": "server.js",
+  "engines": {
+    "node": ">=20.0.0"
+  },
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-    "dev": "nodemon index.js",
-    "start": "node index.js"
+    "dev": "nodemon server.js",
+    "start": "node server.js"
   },
   "keywords": [],
-  "author": "",
+  "author": "Sumit Kumar",
   "license": "ISC",
   "type": "module",
   "dependencies": {
@@ -20,8 +23,7 @@
     "express-rate-limit": "^8.7.6",
     "helmet": "^9.0.0",
     "jsonwebtoken": "^9.0.3",
-    "mongoose": "^9.13.4",
-    "nodemailer": "^10.6.7"
+    "mongoose": "^9.13.4"
   },
   "devDependencies": {
     "nodemon": "^3.1.14"
