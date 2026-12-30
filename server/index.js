@@ -1,5 +1,6 @@
 ﻿import dotenv from "dotenv";
 import path from "path";
+import crypto from "crypto";
 import { fileURLToPath } from "url";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -28,6 +29,28 @@ app.use(
     crossOriginResourcePolicy: { policy: "cross-origin" },
   })
 );
+
+// Request correlation ID & compact access logging (no tokens/OTP/body secrets)
+app.use((req, res, next) => {
+  const incomingId = req.headers["x-request-id"];
+  const requestId =
+    typeof incomingId === "string" && incomingId.trim()
+      ? incomingId.trim().slice(0, 120)
+      : crypto.randomUUID();
+
+  req.requestId = requestId;
+  res.setHeader("x-request-id", requestId);
+
+  const startedAt = Date.now();
+  res.on("finish", () => {
+    const durationMs = Date.now() - startedAt;
+    console.log(
+      `[${requestId}] ${req.method} ${req.originalUrl} -> ${res.statusCode} (${durationMs}ms)`
+    );
+  });
+
+  next();
+});
 
 const allowedOrigins = (process.env.CLIENT_URL || "http://localhost:5173")
   .split(",")
@@ -59,11 +82,20 @@ const apiLimiter = rateLimit({
   message: { error: "Too many requests. Please try again in a few minutes." },
 });
 
+const MONGO_STATE_MAP = {
+  0: "disconnected",
+  1: "connected",
+  2: "connecting",
+  3: "disconnecting",
+};
+
 app.get("/api/health", (_req, res) => {
+  const dbState = mongoose.connection.readyState;
   res.json({
-    status: "ok",
+    status: dbState === 1 ? "ok" : "degraded",
     service: "ApexFlow Backend",
-    dbState: mongoose.connection.readyState,
+    dbState,
+    dbStatus: MONGO_STATE_MAP[dbState] || "unknown",
   });
 });
 
@@ -75,19 +107,31 @@ app.use("/api/ai", aiRoutes);
 
 // 404 handler for unknown API routes
 app.use((req, res) => {
-  res.status(404).json({ error: `Route not found: ${req.method} ${req.originalUrl}` });
+  res.status(404).json({
+    error: `Route not found: ${req.method} ${req.originalUrl}`,
+    requestId: req.requestId,
+  });
 });
 
 // Centralized JSON error handler (including malformed JSON & CORS rejections)
-app.use((err, _req, res, _next) => {
+app.use((err, req, res, _next) => {
   if (err?.type === "entity.parse.failed") {
-    return res.status(400).json({ error: "Invalid JSON payload." });
+    return res.status(400).json({
+      error: "Invalid JSON payload.",
+      requestId: req.requestId,
+    });
   }
   if (err?.message === "Not allowed by CORS") {
-    return res.status(403).json({ error: "Origin not allowed by CORS." });
+    return res.status(403).json({
+      error: "Origin not allowed by CORS.",
+      requestId: req.requestId,
+    });
   }
-  console.error("[Server Error]", err);
-  return res.status(500).json({ error: "Internal server error." });
+  console.error(`[${req.requestId || "Server Error"}]`, err);
+  return res.status(500).json({
+    error: "Internal server error.",
+    requestId: req.requestId,
+  });
 });
 
 const PORT = process.env.PORT || 5000;
@@ -98,11 +142,61 @@ if (!MONGO_URI) {
   process.exit(1);
 }
 
+// MongoDB connection lifecycle listeners
+mongoose.connection.on("disconnected", () => {
+  console.warn("[MongoDB] Disconnected from cluster.");
+});
+
+mongoose.connection.on("reconnected", () => {
+  console.log("[MongoDB] Reconnected to cluster.");
+});
+
+mongoose.connection.on("error", (err) => {
+  console.error("[MongoDB] Connection error:", err.message);
+});
+
+let server;
+let isShuttingDown = false;
+
+async function shutdown(signal) {
+  if (isShuttingDown) return;
+  isShuttingDown = true;
+
+  console.log(`\n[Shutdown] Received ${signal}. Closing HTTP server & MongoDB...`);
+
+  const forceExitTimer = setTimeout(() => {
+    console.error("[Shutdown] Forced exit after 10s timeout.");
+    process.exit(1);
+  }, 10_000);
+  forceExitTimer.unref();
+
+  try {
+    if (server) {
+      await new Promise((resolve, reject) => {
+        server.close((err) => (err ? reject(err) : resolve()));
+      });
+    }
+    if (mongoose.connection.readyState !== 0) {
+      await mongoose.connection.close(false);
+    }
+    clearTimeout(forceExitTimer);
+    console.log("[Shutdown] Clean exit complete.");
+    process.exit(0);
+  } catch (err) {
+    clearTimeout(forceExitTimer);
+    console.error("[Shutdown] Error during shutdown:", err.message);
+    process.exit(1);
+  }
+}
+
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("SIGINT", () => shutdown("SIGINT"));
+
 mongoose
   .connect(MONGO_URI)
   .then(() => {
     console.log("MongoDB connected");
-    app.listen(PORT, () =>
+    server = app.listen(PORT, () =>
       console.log(`Server running on http://localhost:${PORT}`)
     );
   })
