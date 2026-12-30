@@ -1,4 +1,9 @@
-﻿export async function sendOtpEmail(
+﻿function sanitizeEnvSecret(value) {
+  if (!value) return "";
+  return value.trim().replace(/^["']|["']$/g, "");
+}
+
+export async function sendOtpEmail(
   toEmail,
   otpCode,
   userName = "User",
@@ -10,12 +15,19 @@
     `\n[OTP GENERATED - ${purpose.toUpperCase()}] To: ${toEmail} | Code: ${otpCode}\n`
   );
 
-  const brevoKey = process.env.BREVO_API_KEY?.trim();
-  const senderEmail = process.env.SMTP_EMAIL?.trim();
+  const brevoKey = sanitizeEnvSecret(process.env.BREVO_API_KEY);
+  const senderEmail = sanitizeEnvSecret(process.env.SMTP_EMAIL);
 
   if (!brevoKey || !senderEmail) {
     console.warn("[EMAIL SKIPPED] BREVO_API_KEY or SMTP_EMAIL is missing.");
     return { sent: false, reason: "missing_email_api_env" };
+  }
+
+  if (brevoKey.startsWith("xsmtpsib-")) {
+    console.error(
+      "[BREVO CONFIG ERROR] SMTP key detected instead of Brevo API v3 key (xkeysib-)."
+    );
+    return { sent: false, reason: "invalid_brevo_key_type" };
   }
 
   const subject = isReset
@@ -28,22 +40,22 @@
     : `Hi ${userName}, enter this 6-digit code to verify your email and complete signup:`;
 
   const htmlContent = `
-    <div style="background:#06070B;color:#ffffff;font-family:sans-serif;padding:28px;border-radius:16px;max-width:460px;margin:auto;border:1px solid #1f2433;">
+    <div style="background:#04050c;color:#eef0f6;font-family:sans-serif;padding:28px;border-radius:16px;max-width:460px;margin:auto;border:1px solid rgba(255,255,255,0.14);">
       <h2 style="margin:0 0 8px;color:#22d3ee;">${heading}</h2>
-      <p style="color:#a1a1aa;font-size:14px;margin:0 0 20px;">${bodyText}</p>
-      <div style="background:#0f121d;border:1px solid #22d3ee55;border-radius:12px;padding:16px;text-align:center;font-size:28px;font-weight:800;letter-spacing:8px;color:#ffffff;">
+      <p style="color:#b9becf;font-size:14px;margin:0 0 20px;">${bodyText}</p>
+      <div style="background:rgba(255,255,255,0.06);border:1px solid rgba(34,211,238,0.45);border-radius:12px;padding:16px;text-align:center;font-size:28px;font-weight:800;letter-spacing:8px;color:#ffffff;">
         ${otpCode}
       </div>
-      <p style="color:#71717a;font-size:12px;margin:18px 0 0;">
+      <p style="color:#94a3b8;font-size:12px;margin:18px 0 0;">
         This code expires in 5 minutes. If you didn't request this, ignore this email.
       </p>
     </div>
   `;
 
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 5000);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
 
+  try {
     const res = await fetch("https://api.brevo.com/v3/smtp/email", {
       method: "POST",
       signal: controller.signal,
@@ -60,17 +72,19 @@
       }),
     });
 
-    clearTimeout(timer);
-
     if (!res.ok) {
-      const errText = await res.text();
+      const errText = await res.text().catch(() => "");
       console.error(`[BREVO FAILED] ${res.status}: ${errText}`);
       return { sent: false, reason: `brevo_${res.status}` };
     }
 
     return { sent: true };
   } catch (err) {
-    console.error(`[EMAIL API ERROR] ${err.message}`);
-    return { sent: false, reason: err.message };
+    const reason =
+      err?.name === "AbortError" ? "brevo_timeout" : err?.message || "unknown";
+    console.error(`[EMAIL API ERROR] ${reason}`);
+    return { sent: false, reason };
+  } finally {
+    clearTimeout(timer);
   }
 }

@@ -120,7 +120,11 @@ router.post("/chat", requireAuth, aiStreamLimiter, async (req, res) => {
   res.flushHeaders?.();
 
   const abortController = new AbortController();
-  req.on("close", () => abortController.abort());
+  res.on("close", () => {
+    if (!res.writableEnded) {
+      abortController.abort();
+    }
+  });
 
   const sendEvent = (payload) => {
     if (!res.writableEnded) {
@@ -166,6 +170,21 @@ router.post("/chat", requireAuth, aiStreamLimiter, async (req, res) => {
           const decoder = new TextDecoder("utf-8");
           let buffer = "";
 
+          const handleGroqLine = (line) => {
+            const trimmed = line.replace(/\r$/, "").trim();
+            if (!trimmed.startsWith("data:")) return false;
+            const raw = trimmed.slice(5).trim();
+            if (raw === "[DONE]") return true;
+            try {
+              const parsed = JSON.parse(raw);
+              const delta = parsed.choices?.[0]?.delta?.content;
+              if (delta) sendEvent({ delta });
+            } catch {
+              // Ignore partial SSE JSON frames
+            }
+            return false;
+          };
+
           while (true) {
             const { done, value } = await reader.read();
             if (done) break;
@@ -175,22 +194,15 @@ router.post("/chat", requireAuth, aiStreamLimiter, async (req, res) => {
             buffer = lines.pop() || "";
 
             for (const line of lines) {
-              const trimmed = line.trim();
-              if (!trimmed.startsWith("data:")) continue;
-              const raw = trimmed.slice(5).trim();
-              if (raw === "[DONE]") {
+              if (handleGroqLine(line)) {
                 sendEvent({ done: true });
                 return res.end();
               }
-              try {
-                const parsed = JSON.parse(raw);
-                const delta = parsed.choices?.[0]?.delta?.content;
-                if (delta) sendEvent({ delta });
-              } catch {
-                // Ignore partial SSE JSON frames
-              }
             }
           }
+
+          buffer += decoder.decode();
+          if (buffer.trim()) handleGroqLine(buffer);
 
           sendEvent({ done: true });
           return res.end();
@@ -200,7 +212,8 @@ router.post("/chat", requireAuth, aiStreamLimiter, async (req, res) => {
           groqErrorDetail = `Groq ${groqModel} (${groqRes.status}): ${gErr.slice(0, 120)}`;
         }
       } else {
-        groqErrorDetail = "Groq: No active chat models returned for this API key.";
+        groqErrorDetail =
+          "Groq: No active chat models returned for this API key.";
       }
     }
 
@@ -217,6 +230,14 @@ router.post("/chat", requireAuth, aiStreamLimiter, async (req, res) => {
       let lastGeminiError = "";
 
       for (const modelName of GEMINI_FALLBACK_MODELS) {
+        const generationConfig = {
+          temperature: 0.6,
+          maxOutputTokens: isVoice ? 200 : 1200,
+        };
+        if (modelName === "gemini-2.5-flash") {
+          generationConfig.thinkingConfig = { thinkingBudget: 0 };
+        }
+
         const candidateRes = await fetch(
           `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:streamGenerateContent?alt=sse&key=${encodeURIComponent(
             geminiKey
@@ -228,11 +249,7 @@ router.post("/chat", requireAuth, aiStreamLimiter, async (req, res) => {
             body: JSON.stringify({
               systemInstruction: { parts: [{ text: systemInstruction }] },
               contents,
-              generationConfig: {
-                temperature: 0.6,
-                maxOutputTokens: isVoice ? 200 : 1200,
-                thinkingConfig: { thinkingBudget: 0 },
-              },
+              generationConfig,
             }),
           }
         );
@@ -248,13 +265,31 @@ router.post("/chat", requireAuth, aiStreamLimiter, async (req, res) => {
 
       if (!geminiRes || !geminiRes.body) {
         throw new Error(
-          `${groqErrorDetail ? `${groqErrorDetail} | ` : ""}${lastGeminiError || "Gemini stream unavailable."}`
+          `${groqErrorDetail ? `${groqErrorDetail} | ` : ""}${
+            lastGeminiError || "Gemini stream unavailable."
+          }`
         );
       }
 
       const reader = geminiRes.body.getReader();
       const decoder = new TextDecoder("utf-8");
       let buffer = "";
+
+      const handleGeminiLine = (line) => {
+        const trimmed = line.replace(/\r$/, "").trim();
+        if (!trimmed.startsWith("data:")) return;
+        const raw = trimmed.slice(5).trim();
+        if (!raw || raw === "[DONE]") return;
+        try {
+          const parsed = JSON.parse(raw);
+          const delta = parsed.candidates?.[0]?.content?.parts
+            ?.map((p) => p.text || "")
+            .join("");
+          if (delta) sendEvent({ delta });
+        } catch {
+          // Ignore partial JSON frames
+        }
+      };
 
       while (true) {
         const { done, value } = await reader.read();
@@ -265,21 +300,12 @@ router.post("/chat", requireAuth, aiStreamLimiter, async (req, res) => {
         buffer = lines.pop() || "";
 
         for (const line of lines) {
-          const trimmed = line.trim();
-          if (!trimmed.startsWith("data:")) continue;
-          const raw = trimmed.slice(5).trim();
-          if (!raw || raw === "[DONE]") continue;
-          try {
-            const parsed = JSON.parse(raw);
-            const delta = parsed.candidates?.[0]?.content?.parts
-              ?.map((p) => p.text || "")
-              .join("");
-            if (delta) sendEvent({ delta });
-          } catch {
-            // Ignore partial JSON frames
-          }
+          handleGeminiLine(line);
         }
       }
+
+      buffer += decoder.decode();
+      if (buffer.trim()) handleGeminiLine(buffer);
 
       sendEvent({ done: true });
       return res.end();

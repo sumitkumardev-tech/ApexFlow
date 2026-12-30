@@ -7,15 +7,15 @@ const workspaceStateSchema = new mongoose.Schema(
       ref: "User",
       required: true,
       unique: true,
-      index: true,
     },
-    todos: { type: Array, default: [] },
-    habits: { type: Array, default: [] },
-    streak: { type: Number, default: 0 },
-    goals: { type: Array, default: [] },
-    plannerBlocks: { type: Array, default: [] },
+    todos: { type: [mongoose.Schema.Types.Mixed], default: [] },
+    habits: { type: [mongoose.Schema.Types.Mixed], default: [] },
+    streak: { type: Number, default: 0, min: 0 },
+    goals: { type: [mongoose.Schema.Types.Mixed], default: [] },
+    plannerBlocks: { type: [mongoose.Schema.Types.Mixed], default: [] },
   },
   { timestamps: true }
 );
 
-export default mongoose.model("WorkspaceState", workspaceStateSchema);
+export default mongoose.models.WorkspaceState ||
+  mongoose.model("WorkspaceState", workspaceStateSchema);

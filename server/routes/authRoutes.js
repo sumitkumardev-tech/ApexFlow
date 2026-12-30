@@ -10,9 +10,8 @@ import { requireAuth } from "../middleware/auth.js";
 
 const router = express.Router();
 
-// Tight limiter for login & OTP verification attempts
 const authAttemptLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
+  windowMs: 15 * 60 * 1000,
   limit: 12,
   standardHeaders: "draft-8",
   legacyHeaders: false,
@@ -23,9 +22,8 @@ const authAttemptLimiter = rateLimit({
   },
 });
 
-// Stricter limiter for sending OTP emails (prevents inbox/SMTP flooding)
 const otpSendLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
+  windowMs: 15 * 60 * 1000,
   limit: 6,
   standardHeaders: "draft-8",
   legacyHeaders: false,
@@ -37,7 +35,11 @@ const otpSendLimiter = rateLimit({
 });
 
 function signToken(userId) {
-  return jwt.sign({ userId }, process.env.JWT_SECRET, { expiresIn: "30d" });
+  const secret = process.env.JWT_SECRET;
+  if (!secret) {
+    throw new Error("JWT_SECRET is not configured on the server.");
+  }
+  return jwt.sign({ userId }, secret, { expiresIn: "30d" });
 }
 
 function formatUser(u) {
@@ -103,6 +105,7 @@ router.post("/send-otp", otpSendLimiter, async (req, res) => {
         : `OTP generated for ${cleanEmail}. Check server logs if email is delayed.`,
     });
   } catch (err) {
+    console.error("[Auth] send-otp error:", err);
     return res
       .status(500)
       .json({ error: err.message || "Failed to send OTP." });
@@ -120,6 +123,11 @@ router.post("/verify-signup", authAttemptLimiter, async (req, res) => {
       return res
         .status(400)
         .json({ error: "Enter the 6-digit OTP sent to your email." });
+    }
+    if (!password || password.length < 6) {
+      return res
+        .status(400)
+        .json({ error: "Password must be at least 6 characters." });
     }
 
     const record = await OtpVerification.findOne({ email: cleanEmail });
@@ -154,8 +162,13 @@ router.post("/verify-signup", authAttemptLimiter, async (req, res) => {
     }
 
     const passwordHash = await bcrypt.hash(password, 12);
+    const safeName =
+      typeof name === "string" && name.trim().length >= 2
+        ? name.trim()
+        : cleanEmail.split("@")[0];
+
     const user = await User.create({
-      name: name.trim(),
+      name: safeName,
       email: cleanEmail,
       passwordHash,
       gender: gender === "female" ? "female" : "male",
@@ -165,6 +178,7 @@ router.post("/verify-signup", authAttemptLimiter, async (req, res) => {
     const token = signToken(user._id);
     return res.status(201).json({ token, user: formatUser(user) });
   } catch (err) {
+    console.error("[Auth] verify-signup error:", err);
     return res
       .status(500)
       .json({ error: err.message || "Signup verification failed." });
@@ -197,6 +211,7 @@ router.post("/login", authAttemptLimiter, async (req, res) => {
     const token = signToken(user._id);
     return res.json({ token, user: formatUser(user) });
   } catch (err) {
+    console.error("[Auth] login error:", err);
     return res.status(500).json({ error: err.message || "Login failed." });
   }
 });
@@ -237,6 +252,7 @@ router.post("/forgot-password/send-otp", otpSendLimiter, async (req, res) => {
         : `OTP generated for ${cleanEmail}. Check your email.`,
     });
   } catch (err) {
+    console.error("[Auth] forgot-password/send-otp error:", err);
     return res
       .status(500)
       .json({ error: err.message || "Failed to send reset OTP." });
@@ -303,6 +319,7 @@ router.post("/forgot-password/reset", authAttemptLimiter, async (req, res) => {
       user: formatUser(user),
     });
   } catch (err) {
+    console.error("[Auth] forgot-password/reset error:", err);
     return res
       .status(500)
       .json({ error: err.message || "Password reset failed." });
@@ -341,7 +358,11 @@ router.patch("/profile", requireAuth, async (req, res) => {
     }
 
     if (typeof avatar === "string") {
-      updates.avatar = avatar.trim();
+      const trimmedAvatar = avatar.trim();
+      if (trimmedAvatar.length > 1_500_000) {
+        return res.status(400).json({ error: "Avatar image is too large." });
+      }
+      updates.avatar = trimmedAvatar;
     }
 
     if (gender === "male" || gender === "female") {
